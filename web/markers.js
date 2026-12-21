@@ -20,6 +20,8 @@ export const RULES = {
   held: 0.4, // share of the clip a brow position must be held
   swing: 5, // degrees of head turn that count as one swing of a shake
   swings: 2, // swings needed for a head shake (left, right, left is 2)
+  personalShare: 0.5, // share of a learner's own brow range that counts, once measured
+  minimum: 0.03, // never go below this, or camera noise would count as movement
 };
 
 const median = (values) => {
@@ -45,6 +47,30 @@ export function calibrate(frames) {
   const s = frames.map(signals).filter(Boolean);
   if (!s.length) return null;
   return { up: median(s.map((x) => x.up)), down: median(s.map((x) => x.down)), frames: s.length };
+}
+
+// How far this learner's brows actually move. Faces differ a lot here: many
+// people can raise their brows much further than they can furrow them. So the
+// learner shows us their own raise and furrow once, and the bar for each is set
+// at a share of that personal range instead of one number for everybody. The
+// bar only ever gets easier than the default, never harder.
+export function personalise(neutral, raisedFrames, furrowedFrames, rules = RULES) {
+  if (!neutral) return null;
+  const strong = (frames, key) => {
+    const v = frames.map(signals).filter(Boolean).map((x) => x[key]).sort((a, b) => a - b);
+    return v.length ? v[Math.floor(v.length * 0.8)] : NaN; // a held position, not one spike
+  };
+  const bar = (range, standard) =>
+    Number.isFinite(range) ? Math.max(rules.minimum, Math.min(standard, range * rules.personalShare)) : standard;
+  const upRange = strong(raisedFrames, "up") - neutral.up;
+  const downRange = strong(furrowedFrames, "down") - neutral.down;
+  return {
+    ...neutral,
+    upRange,
+    downRange,
+    browUp: bar(upRange, rules.browUp),
+    browDown: bar(downRange, rules.browDown),
+  };
 }
 
 // Counts left-right swings of at least `threshold` degrees in a yaw series.
@@ -78,9 +104,11 @@ export function classify(frames, baseline, rules = RULES) {
   const s = frames.map(signals).filter(Boolean);
   if (s.length < 3 || !baseline) return { marker: null, reason: "Face not seen for long enough." };
   const share = (test) => s.filter(test).length / s.length;
+  const upBar = baseline.browUp ?? rules.browUp; // personal bar if the learner calibrated
+  const downBar = baseline.browDown ?? rules.browDown;
   const evidence = {
-    browsUpShare: share((x) => x.up - baseline.up >= rules.browUp),
-    browsDownShare: share((x) => x.down - baseline.down >= rules.browDown),
+    browsUpShare: share((x) => x.up - baseline.up >= upBar),
+    browsDownShare: share((x) => x.down - baseline.down >= downBar),
     headSwings: countSwings(s.map((x) => x.yaw), rules.swing),
   };
   let marker = "neutral";
@@ -100,9 +128,13 @@ export function classify(frames, baseline, rules = RULES) {
 
 // Scores a downloaded clips file from the recording tool. The person's own
 // neutral clips set the baseline; every clip is then classified by the rules.
+// If the person calibrated on the live page first, the file carries their
+// personal brow bars and those are used with the clips' own neutral baseline.
 export function evaluateClips(file, rules = RULES) {
   const neutral = file.clips.filter((c) => c.marker === "neutral").flatMap((c) => c.frames);
-  const baseline = calibrate(neutral);
+  const measured = calibrate(neutral);
+  const personal = file.calibration ?? {};
+  const baseline = measured && { ...measured, browUp: personal.browUp, browDown: personal.browDown };
   if (!baseline) return { error: "The file needs at least one neutral clip to set the baseline." };
   const matrix = Object.fromEntries(MARKERS.map((m) => [m, Object.fromEntries(MARKERS.map((n) => [n, 0]))]));
   const rows = file.clips.map((clip, i) => {

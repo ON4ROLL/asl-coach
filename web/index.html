@@ -36,20 +36,29 @@
           <div class="panel">
             <h2>Facial marker (last 2 seconds)</h2>
             <div class="row"><b id="marker">Not calibrated yet</b></div>
-            <div class="row"><span id="reason">Relax your face, look at the camera and press the button.</span></div>
-            <button id="calibrate" disabled>Set my neutral face</button>
+            <div class="row"><span id="reason">Press the button and follow three short steps: relaxed face, brows raised, brows furrowed. The coach learns how far your own brows move.</span></div>
+            <button id="calibrate" disabled>Calibrate to my face</button>
           </div>
         </div>
       </div>
     </main>
     <script type="module">
       import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
-      import { calibrate, classify, MARKER_NAMES } from "./markers.js";
+      import { calibrate, classify, personalise, MARKER_NAMES } from "./markers.js";
       const WINDOW_MS = 2000;
       let recent = []; // frames from the last WINDOW_MS
-      let baseline = null;
-      let calibratingUntil = 0;
-      let neutralFrames = [];
+      const STEPS = [
+        { key: "neutral", prompt: "Relax your face and look at the camera" },
+        { key: "raised", prompt: "Raise your brows as far as is comfortable" },
+        { key: "furrowed", prompt: "Furrow your brows as far as is comfortable" },
+      ];
+      const GET_READY_MS = 1500;
+      const HOLD_MS = 2000;
+      const saved = localStorage.getItem("asl-coach-calibration");
+      let baseline = saved ? JSON.parse(saved) : null;
+      let step = -1; // which calibration step is running, or -1
+      let stepStart = 0;
+      let captured = {};
       const $ = (id) => document.getElementById(id);
       const status = $("status");
       try {
@@ -59,9 +68,11 @@
         let count = 0;
         let since = performance.now();
         $("calibrate").disabled = false;
+        if (baseline) $("calibrate").textContent = "Calibrate again";
         $("calibrate").onclick = () => {
-          neutralFrames = [];
-          calibratingUntil = performance.now() + 2000;
+          captured = {};
+          step = 0;
+          stepStart = performance.now();
           $("calibrate").disabled = true;
         };
         runLoop(trackers, $("video"), (frame) => {
@@ -88,21 +99,34 @@
 
           recent.push(frame);
           while (recent.length && frame.t - recent[0].t > WINDOW_MS) recent.shift();
-          if (calibratingUntil) {
-            neutralFrames.push(frame);
-            $("marker").textContent = "Hold your neutral face…";
-            if (frame.t >= calibratingUntil) {
-              baseline = calibrate(neutralFrames) ?? baseline;
-              calibratingUntil = 0;
-              $("calibrate").disabled = false;
-              $("calibrate").textContent = "Reset my neutral face";
-              if (!baseline) $("marker").textContent = "Face not seen, try again";
+          if (step >= 0) {
+            const elapsed = frame.t - stepStart;
+            const { key, prompt } = STEPS[step];
+            $("marker").textContent = `Step ${step + 1} of ${STEPS.length}: ${prompt}`;
+            $("reason").textContent = elapsed < GET_READY_MS ? "Get ready…" : "Hold it…";
+            if (elapsed >= GET_READY_MS) (captured[key] ??= []).push(frame);
+            if (elapsed >= GET_READY_MS + HOLD_MS) {
+              step++;
+              stepStart = frame.t;
+              if (step === STEPS.length) {
+                step = -1;
+                const result = personalise(calibrate(captured.neutral), captured.raised, captured.furrowed);
+                $("calibrate").disabled = false;
+                if (result) {
+                  baseline = result;
+                  localStorage.setItem("asl-coach-calibration", JSON.stringify(baseline));
+                  $("calibrate").textContent = "Calibrate again";
+                } else {
+                  $("marker").textContent = "Face not seen, try again";
+                }
+              }
             }
           } else if (baseline) {
             const result = classify(recent, baseline);
             $("marker").textContent = result.marker ? MARKER_NAMES[result.marker] : "–";
             $("reason").textContent = result.reason;
             window.__marker = result;
+            window.__baseline = baseline;
           }
         });
       } catch (err) {
