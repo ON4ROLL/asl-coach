@@ -1,7 +1,10 @@
 // Rule-based check of the four facial grammar markers. No training data.
 //
-// It reads three signals that MediaPipe already gives us for every frame:
-// brows raised, brows furrowed, and head yaw (turning left and right). Each is
+// It reads the signals MediaPipe already gives us for every frame: brows
+// raised, brows furrowed, and head yaw (turning left and right). For the furrow
+// it also measures the brows directly: the muscle that furrows them pulls the
+// inner ends of the brows toward each other, and a camera can see that even
+// when the furrow is too slight for MediaPipe's own furrow score. Each is
 // compared with the learner's own neutral face, so a person whose resting
 // brows sit low is not read as asking a wh-question all the time.
 
@@ -20,6 +23,8 @@ export const RULES = {
   held: 0.4, // share of the clip a brow position must be held
   swing: 5, // degrees of head turn that count as one swing of a shake
   swings: 2, // swings needed for a head shake (left, right, left is 2)
+  squeeze: 0.05, // how much narrower the gap between the brows must get (5%)
+  minimumSqueeze: 0.02, // noise floor for the brow gap
   personalShare: 0.5, // share of a learner's own brow range that counts, once measured
   minimum: 0.03, // never go below this, or camera noise would count as movement
 };
@@ -31,11 +36,31 @@ const median = (values) => {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 };
 
+// Face mesh points: the inner end of each brow (two points per brow) and the
+// outer corner of each eye.
+const BROW_INNER = [[55, 285], [107, 336]];
+const EYE_OUTER = [33, 263];
+
+// Gap between the inner brow ends as a share of the distance between the eyes.
+// Dividing by the eye distance keeps it steady when the learner moves closer,
+// further away or turns their head a little. `at` returns the point for a mesh
+// index, as { x, y } or [x, y].
+export function browGap(at) {
+  const xy = (i) => { const p = at(i); return p ? [p.x ?? p[0], p.y ?? p[1]] : null; };
+  const dist = (i, j) => { const a = xy(i), b = xy(j); return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : NaN; };
+  const eyes = dist(...EYE_OUTER);
+  if (!(eyes > 0)) return NaN;
+  return (dist(...BROW_INNER[0]) + dist(...BROW_INNER[1])) / 2 / eyes;
+}
+
 // Works on live frames and on recorded frames: both carry { blend, head }.
+// Live frames carry the whole face mesh; recorded ones get `gap` filled in by
+// evaluateClips because they only keep some of the points.
 export function signals(frame) {
   const b = frame.blend ?? {};
   if (b.browInnerUp === undefined) return null; // face not seen
   return {
+    gap: frame.gap ?? (frame.face ? browGap((i) => frame.face[i]) : NaN),
     up: Math.max(b.browInnerUp, ((b.browOuterUpLeft ?? 0) + (b.browOuterUpRight ?? 0)) / 2),
     down: ((b.browDownLeft ?? 0) + (b.browDownRight ?? 0)) / 2,
     yaw: frame.head?.yaw ?? NaN,
@@ -46,7 +71,12 @@ export function signals(frame) {
 export function calibrate(frames) {
   const s = frames.map(signals).filter(Boolean);
   if (!s.length) return null;
-  return { up: median(s.map((x) => x.up)), down: median(s.map((x) => x.down)), frames: s.length };
+  return {
+    up: median(s.map((x) => x.up)),
+    down: median(s.map((x) => x.down)),
+    gap: median(s.map((x) => x.gap)), // 0 if the brow points were not available
+    frames: s.length,
+  };
 }
 
 // How far this learner's brows actually move. Faces differ a lot here: many
@@ -64,12 +94,19 @@ export function personalise(neutral, raisedFrames, furrowedFrames, rules = RULES
     Number.isFinite(range) ? Math.max(rules.minimum, Math.min(standard, range * rules.personalShare)) : standard;
   const upRange = strong(raisedFrames, "up") - neutral.up;
   const downRange = strong(furrowedFrames, "down") - neutral.down;
+  // How much narrower the brow gap got while furrowing, as a share of neutral.
+  const gaps = furrowedFrames.map(signals).filter(Boolean).map((x) => x.gap).filter(Number.isFinite).sort((a, b) => b - a);
+  const squeezeRange = neutral.gap && gaps.length ? 1 - gaps[Math.floor(gaps.length * 0.8)] / neutral.gap : NaN;
   return {
     ...neutral,
     upRange,
     downRange,
     browUp: bar(upRange, rules.browUp),
     browDown: bar(downRange, rules.browDown),
+    squeezeRange,
+    browSqueeze: Number.isFinite(squeezeRange)
+      ? Math.max(rules.minimumSqueeze, Math.min(rules.squeeze, squeezeRange * rules.personalShare))
+      : rules.squeeze,
   };
 }
 
@@ -106,9 +143,13 @@ export function classify(frames, baseline, rules = RULES) {
   const share = (test) => s.filter(test).length / s.length;
   const upBar = baseline.browUp ?? rules.browUp; // personal bar if the learner calibrated
   const downBar = baseline.browDown ?? rules.browDown;
+  const squeezeBar = baseline.browSqueeze ?? rules.squeeze;
+  const squeezed = (x) => baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= squeezeBar;
   const evidence = {
     browsUpShare: share((x) => x.up - baseline.up >= upBar),
-    browsDownShare: share((x) => x.down - baseline.down >= downBar),
+    // Furrowed if either the furrow score rose or the brows pulled together.
+    browsDownShare: share((x) => x.down - baseline.down >= downBar || squeezed(x)),
+    browsSqueezedShare: share(squeezed),
     headSwings: countSwings(s.map((x) => x.yaw), rules.swing),
   };
   let marker = "neutral";
@@ -131,10 +172,20 @@ export function classify(frames, baseline, rules = RULES) {
 // If the person calibrated on the live page first, the file carries their
 // personal brow bars and those are used with the clips' own neutral baseline.
 export function evaluateClips(file, rules = RULES) {
+  // Recorded frames keep only some face points, listed in face_indices.
+  const where = new Map((file.face_indices ?? []).map((meshIndex, position) => [meshIndex, position]));
+  for (const clip of file.clips)
+    for (const frame of clip.frames)
+      if (frame.gap === undefined && frame.face) frame.gap = browGap((i) => frame.face[where.get(i)]);
   const neutral = file.clips.filter((c) => c.marker === "neutral").flatMap((c) => c.frames);
   const measured = calibrate(neutral);
   const personal = file.calibration ?? {};
-  const baseline = measured && { ...measured, browUp: personal.browUp, browDown: personal.browDown };
+  const baseline = measured && {
+    ...measured,
+    browUp: personal.browUp,
+    browDown: personal.browDown,
+    browSqueeze: personal.browSqueeze,
+  };
   if (!baseline) return { error: "The file needs at least one neutral clip to set the baseline." };
   const matrix = Object.fromEntries(MARKERS.map((m) => [m, Object.fromEntries(MARKERS.map((n) => [n, 0]))]));
   const rows = file.clips.map((clip, i) => {
