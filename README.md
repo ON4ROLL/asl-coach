@@ -62,6 +62,11 @@ that. A head shake of at least two swings is negation, brows held up is a
 yes/no question, and brows held down is a wh-question. The thresholds live in
 `RULES` in `web/markers.js` and are starting values until tuned on test clips.
 
+Faces differ in how far the brows can move, and many people can raise them
+much further than they can furrow them. So calibration has three short steps:
+relaxed, brows raised, brows furrowed. The bar for each brow marker is then
+half of that learner's own range, never harder than the standard bar.
+
 Recorded faces are used only to test the rules, never to train them. Check the
 rule logic with `node --test tests/markers.test.mjs`.
 

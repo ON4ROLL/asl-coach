@@ -1,7 +1,7 @@
 // Run with: node --test tests/markers.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calibrate, classify, countSwings, evaluateClips } from "../web/markers.js";
+import { calibrate, classify, countSwings, evaluateClips, personalise } from "../web/markers.js";
 
 // Builds a made-up clip. These check the logic, not real-world accuracy.
 function clip({ up = 0.05, down = 0.3, yaw = () => 0, n = 45 } = {}) {
@@ -60,4 +60,25 @@ test("a clips file is scored against its own neutral clips", () => {
   assert.equal(r.correct, 4);
   assert.equal(r.total, 5);
   assert.equal(r.matrix.wh.yes_no, 1);
+});
+
+// A learner who can raise their brows a lot but furrow only a little.
+const weakFurrow = personalise(base, clip({ up: 0.6 }), clip({ down: 0.38 }));
+test("a weak furrow counts once the learner has shown their own range", () => {
+  assert.equal(classify(clip({ down: 0.37 }), base).marker, "neutral"); // missed by the standard bar
+  assert.equal(classify(clip({ down: 0.37 }), weakFurrow).marker, "wh");
+  assert.equal(classify(clip(), weakFurrow).marker, "neutral");
+  assert.equal(classify(clip({ up: 0.5 }), weakFurrow).marker, "yes_no");
+});
+test("personal bars never get harder than the standard or lower than the noise floor", () => {
+  assert.ok(weakFurrow.browDown < 0.08 && weakFurrow.browDown >= 0.03);
+  assert.equal(weakFurrow.browUp, 0.15); // big range keeps the standard bar
+  const noRange = personalise(base, clip(), clip());
+  assert.equal(noRange.browDown, 0.03);
+  assert.equal(classify(clip(), noRange).marker, "neutral");
+});
+test("a clips file uses the personal bars it carries", () => {
+  const clips = [{ marker: "neutral", frames: clip() }, { marker: "wh", frames: clip({ down: 0.37 }) }];
+  assert.equal(evaluateClips({ clips }).correct, 1);
+  assert.equal(evaluateClips({ clips, calibration: weakFurrow }).correct, 2);
 });
