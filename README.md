@@ -13,6 +13,8 @@ Built for ForgeHacks, 21 to 27 December 2026. Work in progress.
 | --- | --- | --- |
 | Live landmarks page | `web/index.html` | Tracks hands and face in the browser with MediaPipe and shows brow and head signals live. |
 | Recording tool | `web/record.html` | Records short labelled clips of landmark points (never video) for the four facial markers and downloads them as JSON. |
+| Facial marker rules | `web/markers.js` | Decides neutral, yes/no question, wh-question or negation from brow and head movement compared with the learner's own neutral face. No training data. |
+| Test clip scoring | `web/evaluate.html` | Loads recorded clip files and shows how often the rules are right, with a confusion table and the reason for each miss. |
 | Sign list | `training/signs.json` | The 25 signs the hand model learns, picked from the Kaggle dataset's 250. |
 | Data loader | `training/data.py` | Reads the Kaggle parquet clips and builds features the browser can also compute. |
 | Hand model training | `training/train_hand.py` | Trains a small model and scores it on signers held out of training. |
@@ -50,6 +52,18 @@ pip install -r requirements.txt
 python tests/make_fake_data.py /tmp/fake-asl
 python training/train_hand.py --data /tmp/fake-asl --out /tmp/run --epochs 5 --held-out-signers 2
 ```
+
+## How the face is checked
+
+The facial marker check uses rules, not a model trained on anyone's face. It
+reads three signals from MediaPipe: brows raised, brows furrowed and head turn.
+The learner first sets their neutral face, and every reading is compared with
+that. A head shake of at least two swings is negation, brows held up is a
+yes/no question, and brows held down is a wh-question. The thresholds live in
+`RULES` in `web/markers.js` and are starting values until tuned on test clips.
+
+Recorded faces are used only to test the rules, never to train them. Check the
+rule logic with `node --test tests/markers.test.mjs`.
 
 ## Privacy and limits
 

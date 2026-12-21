@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASL coach: score test clips</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+      th, td { padding: 5px 8px; border-bottom: 1px solid #2a323c; text-align: left; }
+      td.n, th.n { text-align: right; }
+      td.hit { color: #3ddc97; font-weight: 600; }
+      td.miss { color: #ff6b6b; }
+      .big { font-size: 1.6rem; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ASL coach: score test clips</h1>
+      <p class="sub">
+        Load files from the recording tool to see how well the facial marker rules do on them. Each person's neutral clips set
+        their baseline. Files are read in this browser and not uploaded.
+      </p>
+      <nav><a href="index.html">Live view</a><a href="record.html">Recording tool</a><a href="evaluate.html">Score test clips</a></nav>
+      <div class="panel" style="margin-top: 12px">
+        <h2>Clip files</h2>
+        <input id="files" type="file" accept=".json,application/json" multiple />
+        <p id="summary" class="sub" style="margin-top: 10px">No files loaded.</p>
+      </div>
+      <div id="results"></div>
+    </main>
+    <script type="module">
+      import { evaluateClips, MARKERS, MARKER_NAMES } from "./markers.js";
+      const el = (tag, text, cls) => {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      document.getElementById("files").onchange = async (event) => {
+        const results = document.getElementById("results");
+        results.replaceChildren();
+        let correct = 0, total = 0;
+        for (const f of event.target.files) {
+          const panel = el("div", undefined, "panel");
+          panel.style.marginTop = "12px";
+          results.append(panel);
+          let r, data;
+          try {
+            data = JSON.parse(await f.text());
+            r = evaluateClips(data);
+          } catch {
+            r = { error: "This is not a clips file from the recording tool." };
+          }
+          panel.append(el("h2", `${data?.participant ?? "?"} · ${f.name}`));
+          if (r.error) { panel.append(el("p", r.error)); continue; }
+          correct += r.correct; total += r.total;
+          panel.append(el("div", `${r.correct} of ${r.total} correct (${Math.round(r.accuracy * 100)}%)`, "big"));
+
+          panel.append(el("p", "Rows are what was recorded, columns are what the rules said.", "sub"));
+          const grid = el("table");
+          const head = el("tr"); head.append(el("th", ""));
+          for (const m of MARKERS) head.append(el("th", MARKER_NAMES[m], "n"));
+          grid.append(head);
+          for (const m of MARKERS) {
+            const row = el("tr"); row.append(el("th", MARKER_NAMES[m]));
+            for (const n of MARKERS) row.append(el("td", r.matrix[m][n], `n ${m === n ? "hit" : r.matrix[m][n] ? "miss" : ""}`));
+            grid.append(row);
+          }
+          panel.append(grid);
+
+          const misses = r.rows.filter((x) => x.got !== x.expected);
+          if (misses.length) {
+            panel.append(el("p", "Clips the rules got wrong:", "sub"));
+            const list = el("table");
+            const h = el("tr"); for (const t of ["Clip", "Signed", "Recorded as", "Rules said", "Why"]) h.append(el("th", t)); list.append(h);
+            for (const x of misses) {
+              const row = el("tr");
+              for (const t of [x.clip, x.sentence || "–", MARKER_NAMES[x.expected], x.got ? MARKER_NAMES[x.got] : "No face", x.reason]) row.append(el("td", t));
+              list.append(row);
+            }
+            panel.append(list);
+          }
+        }
+        document.getElementById("summary").textContent = total
+          ? `Overall: ${correct} of ${total} clips correct (${Math.round((correct / total) * 100)}%).`
+          : "No clips could be scored.";
+        window.__overall = { correct, total }; // for tests
+      };
+    </script>
+  </body>
+</html>
