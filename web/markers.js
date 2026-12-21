@@ -16,7 +16,7 @@ export const MARKER_NAMES = {
 // Starting values, to be tuned against real test clips.
 export const RULES = {
   browUp: 0.15, // rise in the raised-brow signal above neutral that counts
-  browDown: 0.12, // rise in the furrowed-brow signal above neutral that counts
+  browDown: 0.08, // rise in the furrowed-brow signal above neutral that counts
   held: 0.4, // share of the clip a brow position must be held
   swing: 5, // degrees of head turn that count as one swing of a shake
   swings: 2, // swings needed for a head shake (left, right, left is 2)
