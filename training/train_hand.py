@@ -1,6 +1,6 @@
 """Trains the hand sign model and measures it on signers it has never seen.
 
-    python training/train_hand.py --data /kaggle/input/asl-signs --out runs/hand
+    python training/train_hand.py --data /kaggle/input/competitions/asl-signs --out runs/hand
 
 Writes hand_model.pt, metrics.json and a per-epoch log to the --out folder.
 """
