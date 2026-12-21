@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASL coach: learn the signs</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      h2.group { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: #9aa4ae; margin: 22px 0 8px; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+      .card { background: #1a2027; border-radius: 12px; padding: 12px; font-size: 0.9rem; }
+      .card h3 { margin: 0 0 8px; font-size: 1rem; letter-spacing: 0.03em; }
+      .card canvas { width: 100%; aspect-ratio: 1; background: #101418; border-radius: 8px; display: block; margin-bottom: 8px; }
+      .card a, p.sub a { color: #3ddc97; }
+      .card p { margin: 4px 0; color: #c5ccd3; }
+      .card p.eg { color: #9aa4ae; font-size: 0.85rem; }
+      .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 10px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ASL coach: learn the signs</h1>
+      <p class="sub">
+        The 25 signs and four face markers this coach checks. Each links to a lesson by Dr. Bill Vicars, a Deaf ASL teacher, at
+        Lifeprint. Learn the sign there, then come back and practise.
+      </p>
+      <nav>
+        <a href="index.html">Live view</a><a href="learn.html">Learn the signs</a><a href="record.html">Recording tool</a
+        ><a href="evaluate.html">Score test clips</a>
+      </nav>
+
+      <h2 class="group">Face markers</h2>
+      <p class="sub">
+        In ASL the face is part of the grammar. The same signs become a statement, a question or a negative depending on your
+        brows and head. <a id="markersLink" target="_blank" rel="noopener">Read the Lifeprint lesson on non-manual markers</a>,
+        then try them on the <a href="index.html">live view</a>.
+      </p>
+      <div class="cards" id="markers"></div>
+
+      <div id="signs"></div>
+      <p class="sub" id="replayNote" style="margin-top: 18px"></p>
+    </main>
+    <script type="module">
+      import { SIGNS, FACE_MARKERS, MARKERS_URL } from "./signs.js";
+      import { play } from "./replay.js";
+      const el = (tag, text, cls) => {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      document.getElementById("markersLink").href = MARKERS_URL;
+      for (const m of FACE_MARKERS) {
+        const card = el("div", undefined, "card");
+        card.append(el("h3", m.name), el("p", m.face));
+        document.getElementById("markers").append(card);
+      }
+
+      // Replays are optional: the page works with links alone if the file is missing.
+      const demo = await fetch("demo_clips.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const groups = [...new Set(SIGNS.map((s) => s.group))];
+      let shown = 0;
+      for (const group of groups) {
+        const cards = el("div", undefined, "cards");
+        for (const sign of SIGNS.filter((s) => s.group === group)) {
+          const card = el("div", undefined, "card");
+          card.append(el("h3", sign.gloss));
+          const frames = demo?.signs?.[sign.id];
+          if (frames) {
+            const canvas = Object.assign(el("canvas"), { width: 320, height: 320 });
+            canvas.setAttribute("aria-label", `Moving stick figure signing ${sign.gloss}`);
+            card.append(canvas);
+            play(canvas, frames, demo.layout, demo.fps);
+            shown++;
+          }
+          const link = Object.assign(el("a", "Watch the lesson on Lifeprint"), { href: sign.url, target: "_blank", rel: "noopener" });
+          card.append(link);
+          cards.append(card);
+        }
+        document.getElementById("signs").append(el("h2", group, "group"), cards);
+      }
+      const note = document.getElementById("replayNote");
+      if (shown) {
+        note.append(
+          "The moving figures replay one real recording of each sign from the training data, to show where the hands go. ",
+          "They are a rough guide, and the Lifeprint lesson is the reference. Signer's left hand ",
+        );
+        note.append(Object.assign(el("i"), { style: "background:#3ddc97" }), "right hand ", Object.assign(el("i"), { style: "background:#ffd23f" }));
+        note.append(el("br"), `Replay data: ${demo.source}`);
+        note.classList.add("legend");
+      }
+      window.__learn = { signs: SIGNS.length, replays: shown }; // for tests
+    </script>
+  </body>
+</html>

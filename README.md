@@ -18,6 +18,8 @@ Built for ForgeHacks, 21 to 27 December 2026. Work in progress.
 | Face model training | `training/train_face.py` | Trains a small model on clip files from the recording tool. Files passed to `--test` are never trained on. The rules stay as the fallback. |
 | Trained face models | `web/face_models.js`, `web/face_models.json` | A brow model (raised, furrowed, neutral per frame) and an emotion model (seven emotions per clip), run in the browser next to the rules. |
 | RAVDESS training | `training/train_ravdess.py`, `training/face_features.py` | Trains both face models and scores them on actors held out of training. |
+| Learn page | `web/learn.html`, `web/signs.js`, `web/replay.js` | Lists the 25 signs and four face markers with a link to the Lifeprint lesson for each, and replays one real recording per sign as a moving stick figure when `web/demo_clips.json` is present. |
+| Replay export | `training/export_demo_clips.py` | Picks one clear clip per sign from the Kaggle data and saves it as a small landmark replay. |
 | Sign list | `training/signs.json` | The 25 signs the hand model learns, picked from the Kaggle dataset's 250. |
 | Data loader | `training/data.py` | Reads the Kaggle parquet clips and builds features the browser can also compute. |
 | Hand model training | `training/train_hand.py` | Trains a small model and scores it on signers held out of training. |
@@ -125,6 +127,8 @@ What these numbers do and do not mean:
 - The data has no head shakes, so negation always comes from the rule.
 
 The rules stay the default. `web/evaluate.html` scores the rules and the brow model on the same recorded clips so they can be compared on a real learner. Emotion and grammar are separate things in ASL: raised brows mark a yes/no question, not surprise, so the emotion model is for matching affect to emotion signs such as HAPPY and SICK, not for grammar.
+
+**Sign references and replay data.** The Learn page links to lessons at [Lifeprint](https://www.lifeprint.com/) by Dr. Bill Vicars and copies none of their pictures or videos. The stick figure replays are landmark excerpts from the [Google Isolated Sign Language Recognition](https://www.kaggle.com/competitions/asl-signs) data (PopSign, by Georgia Tech, Deaf Professional Arts Network and Google), licensed CC BY 4.0.
 
 **Licence of the trained models.** RAVDESS Facial Landmark Tracking is by Swanson, Livingstone and Russo (2019) and is licensed CC BY-NC-SA 4.0. `web/face_models.json` is derived from it and is shared under the same licence: non-commercial use, with credit, share alike. No RAVDESS data is in this repository.
 
