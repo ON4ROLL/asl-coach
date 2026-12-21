@@ -1,0 +1,63 @@
+// Run with: node --test tests/markers.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calibrate, classify, countSwings, evaluateClips } from "../web/markers.js";
+
+// Builds a made-up clip. These check the logic, not real-world accuracy.
+function clip({ up = 0.05, down = 0.3, yaw = () => 0, n = 45 } = {}) {
+  return Array.from({ length: n }, (_, i) => ({
+    blend: {
+      browInnerUp: up + 0.01 * Math.sin(i),
+      browOuterUpLeft: up, browOuterUpRight: up,
+      browDownLeft: down + 0.01 * Math.cos(i), browDownRight: down,
+    },
+    head: { yaw: yaw(i) + 0.4 * Math.sin(i * 1.7), pitch: 0 },
+  }));
+}
+const shake = (i) => 12 * Math.sin((i / 45) * Math.PI * 4);
+const base = calibrate(clip());
+
+test("baseline is the resting brow position", () => {
+  assert.ok(Math.abs(base.up - 0.05) < 0.02 && Math.abs(base.down - 0.3) < 0.02);
+});
+test("still face with resting brows is neutral", () => {
+  assert.equal(classify(clip(), base).marker, "neutral");
+});
+test("raised brows is a yes/no question", () => {
+  assert.equal(classify(clip({ up: 0.5 }), base).marker, "yes_no");
+});
+test("furrowed brows is a wh-question", () => {
+  assert.equal(classify(clip({ down: 0.6 }), base).marker, "wh");
+});
+test("head shake is negation, even with furrowed brows", () => {
+  assert.equal(classify(clip({ yaw: shake }), base).marker, "negation");
+  assert.equal(classify(clip({ yaw: shake, down: 0.6 }), base).marker, "negation");
+});
+test("a brief brow flash is not held long enough", () => {
+  const frames = clip();
+  for (let i = 0; i < 8; i++) frames[i].blend.browInnerUp = 0.6;
+  assert.equal(classify(frames, base).marker, "neutral");
+});
+test("one slow head turn or a head held to the side is not a shake", () => {
+  assert.equal(countSwings(Array.from({ length: 45 }, (_, i) => i * 0.5)), 0);
+  assert.equal(classify(clip({ yaw: () => 15 }), base).marker, "neutral");
+  assert.equal(classify(clip({ yaw: (i) => (i < 20 ? 0 : 14) }), base).marker, "neutral");
+});
+test("a resting face that scores high on furrow is not read as wh", () => {
+  const lowBrows = calibrate(clip({ down: 0.7 }));
+  assert.equal(classify(clip({ down: 0.72 }), lowBrows).marker, "neutral");
+});
+test("no face gives no answer", () => {
+  assert.equal(classify([{ blend: {}, head: null }], base).marker, null);
+});
+test("a clips file is scored against its own neutral clips", () => {
+  const file = { clips: [
+    { marker: "neutral", frames: clip() }, { marker: "yes_no", frames: clip({ up: 0.5 }) },
+    { marker: "wh", frames: clip({ down: 0.6 }) }, { marker: "negation", frames: clip({ yaw: shake }) },
+    { marker: "wh", frames: clip({ up: 0.5 }) },
+  ] };
+  const r = evaluateClips(file);
+  assert.equal(r.correct, 4);
+  assert.equal(r.total, 5);
+  assert.equal(r.matrix.wh.yes_no, 1);
+});

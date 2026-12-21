@@ -10,7 +10,7 @@
     <main>
       <h1>ASL coach: live landmarks</h1>
       <p class="sub">Hands and face are tracked in your browser. No video leaves this device.</p>
-      <nav><a href="index.html">Live view</a><a href="record.html">Recording tool</a></nav>
+      <nav><a href="index.html">Live view</a><a href="record.html">Recording tool</a><a href="evaluate.html">Score test clips</a></nav>
       <div class="layout" style="margin-top: 12px">
         <div class="stage">
           <video id="video" playsinline muted></video>
@@ -33,11 +33,23 @@
             <div class="row"><span>Head turn (yaw)</span><b id="yaw">0°</b></div>
             <div class="row"><span>Head tilt (pitch)</span><b id="pitch">0°</b></div>
           </div>
+          <div class="panel">
+            <h2>Facial marker (last 2 seconds)</h2>
+            <div class="row"><b id="marker">Not calibrated yet</b></div>
+            <div class="row"><span id="reason">Relax your face, look at the camera and press the button.</span></div>
+            <button id="calibrate" disabled>Set my neutral face</button>
+          </div>
         </div>
       </div>
     </main>
     <script type="module">
       import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
+      import { calibrate, classify, MARKER_NAMES } from "./markers.js";
+      const WINDOW_MS = 2000;
+      let recent = []; // frames from the last WINDOW_MS
+      let baseline = null;
+      let calibratingUntil = 0;
+      let neutralFrames = [];
       const $ = (id) => document.getElementById(id);
       const status = $("status");
       try {
@@ -46,6 +58,12 @@
         await startCamera($("video"));
         let count = 0;
         let since = performance.now();
+        $("calibrate").disabled = false;
+        $("calibrate").onclick = () => {
+          neutralFrames = [];
+          calibratingUntil = performance.now() + 2000;
+          $("calibrate").disabled = true;
+        };
         runLoop(trackers, $("video"), (frame) => {
           drawFrame($("overlay"), $("video"), frame);
           count++;
@@ -67,6 +85,25 @@
           $("pitch").textContent = frame.head ? `${frame.head.pitch.toFixed(0)}°` : "–";
           status.textContent = "Live";
           window.__lastFrame = frame; // for tests and console debugging
+
+          recent.push(frame);
+          while (recent.length && frame.t - recent[0].t > WINDOW_MS) recent.shift();
+          if (calibratingUntil) {
+            neutralFrames.push(frame);
+            $("marker").textContent = "Hold your neutral face…";
+            if (frame.t >= calibratingUntil) {
+              baseline = calibrate(neutralFrames) ?? baseline;
+              calibratingUntil = 0;
+              $("calibrate").disabled = false;
+              $("calibrate").textContent = "Reset my neutral face";
+              if (!baseline) $("marker").textContent = "Face not seen, try again";
+            }
+          } else if (baseline) {
+            const result = classify(recent, baseline);
+            $("marker").textContent = result.marker ? MARKER_NAMES[result.marker] : "–";
+            $("reason").textContent = result.reason;
+            window.__marker = result;
+          }
         });
       } catch (err) {
         status.textContent = `Could not start: ${err.message}`;
