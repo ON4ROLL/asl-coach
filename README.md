@@ -41,7 +41,7 @@ is a Kaggle notebook with that competition added as input, internet on and a GPU
 
 ```
 !git clone https://github.com/ON4ROLL/asl-coach
-!python asl-coach/training/train_hand.py --data /kaggle/input/asl-signs --out /kaggle/working/hand
+!python asl-coach/training/train_hand.py --data /kaggle/input/competitions/asl-signs --out /kaggle/working/hand
 ```
 
 The first run reads about 10,000 clips and caches the features, which takes a
