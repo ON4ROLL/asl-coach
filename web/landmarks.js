@@ -7,6 +7,8 @@ const MP_BASE =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
 const MODEL_BASE = "https://storage.googleapis.com/mediapipe-models";
 
+import { USED_MESH } from "./face_models.js";
+
 export const vision = await import(`${MP_BASE}/vision_bundle.mjs`);
 const { FilesetResolver, HandLandmarker, FaceLandmarker, DrawingUtils } = vision;
 
@@ -31,7 +33,8 @@ export const FACE_KEEP = (() => {
     FaceLandmarker.FACE_LANDMARKS_LIPS,
     FaceLandmarker.FACE_LANDMARKS_FACE_OVAL,
   ];
-  const keep = new Set([1]); // nose tip, used as the origin for hand position
+  // Nose tip (origin for hand position) plus every point the trained face models measure.
+  const keep = new Set([1, ...USED_MESH]);
   for (const s of sets) for (const c of s) keep.add(c.start).add(c.end);
   return [...keep].sort((a, b) => a - b);
 })();

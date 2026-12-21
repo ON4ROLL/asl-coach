@@ -30,7 +30,26 @@
       <div id="results"></div>
     </main>
     <script type="module">
-      import { evaluateClips, MARKERS, MARKER_NAMES } from "./markers.js";
+      import { evaluateClips, MARKERS, MARKER_NAMES, RULES } from "./markers.js";
+      import { loadModels, frameMeasure, neutralMeasure, markerFromModel } from "./face_models.js";
+      const models = await loadModels().catch(() => null);
+
+      // Scores the same clips with the trained brow model in place of the brow rules.
+      // Returns null for older files that did not keep the face points it needs.
+      function scoreWithModel(data, r) {
+        if (!models) return null;
+        const where = new Map(data.face_indices.map((mesh, pos) => [mesh, pos]));
+        const shapes = (frames) => frames.map((f) => frameMeasure(f, where, data.aspect ?? 4 / 3));
+        const neutral = neutralMeasure(data.clips.filter((c) => c.marker === "neutral").flatMap((c) => shapes(c.frames)));
+        if (!neutral) return null;
+        let correct = 0, total = 0;
+        for (const row of r.rows) {
+          const got = markerFromModel(models, shapes(row.frames), neutral, row.headSwings, RULES).marker;
+          row.model = got;
+          if (got) { total++; if (got === row.expected) correct++; }
+        }
+        return { correct, total };
+      }
       const el = (tag, text, cls) => {
         const node = document.createElement(tag);
         if (text !== undefined) node.textContent = text;
@@ -55,7 +74,12 @@
           panel.append(el("h2", `${data?.participant ?? "?"} · ${f.name}`));
           if (r.error) { panel.append(el("p", r.error)); continue; }
           correct += r.correct; total += r.total;
-          panel.append(el("div", `${r.correct} of ${r.total} correct (${Math.round(r.accuracy * 100)}%)`, "big"));
+          panel.append(el("div", `Rules: ${r.correct} of ${r.total} correct (${Math.round(r.accuracy * 100)}%)`, "big"));
+          const m = scoreWithModel(data, r);
+          panel.append(el("div", m && m.total
+            ? `Trained brow model: ${m.correct} of ${m.total} correct (${Math.round((m.correct / m.total) * 100)}%)`
+            : "Trained brow model: not scored. Record new clips with the current recording tool.", m && m.total ? "big" : "sub"));
+          window.__model = m; // for tests
 
           panel.append(el("p", "Rows are what was recorded, columns are what the rules said.", "sub"));
           const grid = el("table");
@@ -71,12 +95,12 @@
 
           const misses = r.rows.filter((x) => x.got !== x.expected);
           if (misses.length) {
-            panel.append(el("p", "Clips the rules got wrong:", "sub"));
+            panel.append(el("p", "Clips the rules got wrong (the table above is for the rules):", "sub"));
             const list = el("table");
-            const h = el("tr"); for (const t of ["Clip", "Signed", "Recorded as", "Rules said", "Why"]) h.append(el("th", t)); list.append(h);
+            const h = el("tr"); for (const t of ["Clip", "Signed", "Recorded as", "Rules said", "Model said", "Why"]) h.append(el("th", t)); list.append(h);
             for (const x of misses) {
               const row = el("tr");
-              for (const t of [x.clip, x.sentence || "–", MARKER_NAMES[x.expected], x.got ? MARKER_NAMES[x.got] : "No face", x.reason]) row.append(el("td", t));
+              for (const t of [x.clip, x.sentence || "–", MARKER_NAMES[x.expected], x.got ? MARKER_NAMES[x.got] : "No face", x.model ? MARKER_NAMES[x.model] : "–", x.reason]) row.append(el("td", t));
               list.append(row);
             }
             panel.append(list);

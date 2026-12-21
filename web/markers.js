@@ -191,7 +191,8 @@ export function evaluateClips(file, rules = RULES) {
   const rows = file.clips.map((clip, i) => {
     const result = classify(clip.frames, baseline, rules);
     if (result.marker) matrix[clip.marker][result.marker]++;
-    return { clip: i + 1, sentence: clip.sentence, expected: clip.marker, got: result.marker, reason: result.reason };
+    return { clip: i + 1, sentence: clip.sentence, expected: clip.marker, got: result.marker, reason: result.reason,
+      headSwings: result.evidence?.headSwings ?? 0, frames: clip.frames };
   });
   const scored = rows.filter((r) => r.got);
   const correct = scored.filter((r) => r.got === r.expected).length;
