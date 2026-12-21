@@ -1,0 +1,11 @@
+{
+  "note": "The 25 signs the hand model learns, all taken from the Kaggle asl-signs list of 250. Chosen so they combine into short sentences for all four facial markers.",
+  "signs": [
+    "who", "where", "why",
+    "not", "no", "yes",
+    "like", "have", "go", "see", "drink", "find",
+    "mom", "dad", "dog", "book", "water", "home",
+    "hungry", "happy", "sick",
+    "hesheit", "minemy", "that", "hello"
+  ]
+}
