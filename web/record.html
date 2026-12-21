@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASL coach: recording tool</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>ASL coach: recording tool</h1>
+      <p class="sub">
+        Records landmark points only, never video. Nothing is uploaded: you download a file and choose whether to send it.
+      </p>
+      <nav><a href="index.html">Live view</a><a href="record.html">Recording tool</a></nav>
+      <div class="layout" style="margin-top: 12px">
+        <div class="stage">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <span class="badge" id="status">Loading models…</span>
+        </div>
+        <div>
+          <div class="panel">
+            <h2>Clip</h2>
+            <label for="who">Your code name (no real names)</label>
+            <input id="who" placeholder="e.g. p01" maxlength="12" />
+            <label for="marker">Facial marker</label>
+            <select id="marker">
+              <option value="neutral">Neutral statement</option>
+              <option value="yes_no">Yes/no question (brows raised)</option>
+              <option value="wh">Wh-question (brows furrowed)</option>
+              <option value="negation">Negation (head shake)</option>
+            </select>
+            <label for="sentence">What you sign (optional)</label>
+            <input id="sentence" placeholder="e.g. DOG WHERE" />
+            <label for="seconds">Clip length</label>
+            <select id="seconds">
+              <option value="2">2 seconds</option>
+              <option value="3" selected>3 seconds</option>
+              <option value="4">4 seconds</option>
+            </select>
+            <button id="record" disabled>Record clip (space)</button>
+            <button id="undo" class="secondary" disabled>Delete last clip</button>
+          </div>
+          <div class="panel">
+            <h2>This session</h2>
+            <div class="row"><span>Neutral</span><b id="n_neutral">0</b></div>
+            <div class="row"><span>Yes/no question</span><b id="n_yes_no">0</b></div>
+            <div class="row"><span>Wh-question</span><b id="n_wh">0</b></div>
+            <div class="row"><span>Negation</span><b id="n_negation">0</b></div>
+            <button id="download" disabled>Download clips (.json)</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script type="module">
+      import { createTrackers, startCamera, runLoop, drawFrame, FACE_KEEP } from "./landmarks.js";
+      const $ = (id) => document.getElementById(id);
+      const status = $("status");
+      const round = (v) => Math.round(v * 1e4) / 1e4;
+      const clips = [];
+      let recording = null; // { frames, until } while a clip is being captured
+      let countdownUntil = 0;
+
+      function refresh() {
+        for (const m of ["neutral", "yes_no", "wh", "negation"])
+          $(`n_${m}`).textContent = clips.filter((c) => c.marker === m).length;
+        $("undo").disabled = $("download").disabled = clips.length === 0;
+      }
+
+      function pack(frame, t0) {
+        return {
+          t: Math.round(frame.t - t0),
+          face: frame.face ? FACE_KEEP.map((i) => [round(frame.face[i].x), round(frame.face[i].y), round(frame.face[i].z)]) : null,
+          blend: Object.fromEntries(Object.entries(frame.blend).map(([k, v]) => [k, round(v)])),
+          head: frame.head ? { yaw: round(frame.head.yaw), pitch: round(frame.head.pitch) } : null,
+          hands: frame.hands.map((h) => ({ side: h.side, points: h.points.map((p) => [round(p.x), round(p.y), round(p.z)]) })),
+        };
+      }
+
+      function start() {
+        if (recording || countdownUntil) return;
+        countdownUntil = performance.now() + 3000;
+        $("record").disabled = true;
+      }
+
+      function onFrame(frame) {
+        drawFrame($("overlay"), $("video"), frame);
+        window.__lastFrame = frame;
+        if (countdownUntil) {
+          const left = countdownUntil - frame.t;
+          if (left > 0) {
+            status.className = "badge";
+            status.textContent = `Get ready… ${Math.ceil(left / 1000)}`;
+            return;
+          }
+          countdownUntil = 0;
+          recording = { frames: [], t0: frame.t, until: frame.t + Number($("seconds").value) * 1000 };
+        }
+        if (recording) {
+          recording.frames.push(pack(frame, recording.t0));
+          status.className = "badge rec";
+          status.textContent = "● Recording";
+          if (frame.t >= recording.until) {
+            clips.push({
+              marker: $("marker").value,
+              sentence: $("sentence").value.trim(),
+              recorded_at: new Date().toISOString(),
+              frames: recording.frames,
+            });
+            recording = null;
+            $("record").disabled = false;
+            refresh();
+          }
+          return;
+        }
+        status.className = "badge";
+        status.textContent = frame.face ? "Ready" : "Face not found";
+      }
+
+      $("record").onclick = start;
+      document.addEventListener("keydown", (e) => {
+        if (e.code === "Space" && !["INPUT", "SELECT"].includes(e.target.tagName)) {
+          e.preventDefault();
+          start();
+        }
+      });
+      $("undo").onclick = () => { clips.pop(); refresh(); };
+      $("download").onclick = () => {
+        const who = $("who").value.trim() || "anon";
+        const data = { format: "asl-coach-clips/1", participant: who, face_indices: FACE_KEEP, clips };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+        const a = Object.assign(document.createElement("a"), { href: url, download: `clips_${who}_${Date.now()}.json` });
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      window.addEventListener("beforeunload", (e) => { if (clips.length) e.preventDefault(); });
+      window.__clips = clips; // for tests
+
+      try {
+        const trackers = await createTrackers();
+        status.textContent = "Waiting for camera…";
+        await startCamera($("video"));
+        $("record").disabled = false;
+        runLoop(trackers, $("video"), onFrame);
+      } catch (err) {
+        status.textContent = `Could not start: ${err.message}`;
+        console.error(err);
+      }
+    </script>
+  </body>
+</html>

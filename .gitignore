@@ -1,0 +1,8 @@
+__pycache__/
+runs/
+data/
+node_modules/
+*.pt
+*.npz
+clips_*.json
+.DS_Store

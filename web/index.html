@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASL coach: live landmarks</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>ASL coach: live landmarks</h1>
+      <p class="sub">Hands and face are tracked in your browser. No video leaves this device.</p>
+      <nav><a href="index.html">Live view</a><a href="record.html">Recording tool</a></nav>
+      <div class="layout" style="margin-top: 12px">
+        <div class="stage">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <span class="badge" id="status">Loading models…</span>
+        </div>
+        <div>
+          <div class="panel">
+            <h2>Tracking</h2>
+            <div class="row"><span>Frames per second</span><b id="fps">0</b></div>
+            <div class="row"><span>Hands seen</span><b id="hands">0</b></div>
+            <div class="row"><span>Face seen</span><b id="face">no</b></div>
+          </div>
+          <div class="panel">
+            <h2>Face signals for grammar</h2>
+            <div class="row"><span>Brows raised</span><b id="up">0.00</b></div>
+            <div class="bar"><i id="upBar"></i></div>
+            <div class="row"><span>Brows furrowed</span><b id="down">0.00</b></div>
+            <div class="bar"><i id="downBar"></i></div>
+            <div class="row"><span>Head turn (yaw)</span><b id="yaw">0°</b></div>
+            <div class="row"><span>Head tilt (pitch)</span><b id="pitch">0°</b></div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script type="module">
+      import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
+      const $ = (id) => document.getElementById(id);
+      const status = $("status");
+      try {
+        const trackers = await createTrackers();
+        status.textContent = "Waiting for camera…";
+        await startCamera($("video"));
+        let count = 0;
+        let since = performance.now();
+        runLoop(trackers, $("video"), (frame) => {
+          drawFrame($("overlay"), $("video"), frame);
+          count++;
+          if (frame.t - since >= 1000) {
+            $("fps").textContent = Math.round((count * 1000) / (frame.t - since));
+            count = 0;
+            since = frame.t;
+          }
+          const b = frame.blend;
+          const up = Math.max(b.browInnerUp ?? 0, ((b.browOuterUpLeft ?? 0) + (b.browOuterUpRight ?? 0)) / 2);
+          const down = ((b.browDownLeft ?? 0) + (b.browDownRight ?? 0)) / 2;
+          $("hands").textContent = frame.hands.length;
+          $("face").textContent = frame.face ? "yes" : "no";
+          $("up").textContent = up.toFixed(2);
+          $("down").textContent = down.toFixed(2);
+          $("upBar").style.width = `${up * 100}%`;
+          $("downBar").style.width = `${down * 100}%`;
+          $("yaw").textContent = frame.head ? `${frame.head.yaw.toFixed(0)}°` : "–";
+          $("pitch").textContent = frame.head ? `${frame.head.pitch.toFixed(0)}°` : "–";
+          status.textContent = "Live";
+          window.__lastFrame = frame; // for tests and console debugging
+        });
+      } catch (err) {
+        status.textContent = `Could not start: ${err.message}`;
+        console.error(err);
+      }
+    </script>
+  </body>
+</html>
