@@ -36,6 +36,11 @@
             <div class="row"><span>Head tilt (pitch)</span><b id="pitch">0°</b></div>
           </div>
           <div class="panel">
+            <h2>Trained models (last 2 seconds)</h2>
+            <div class="row"><span>Brows</span><b id="browModel">calibrate first</b></div>
+            <div class="row"><span>Emotion</span><b id="emotionModel">calibrate first</b></div>
+          </div>
+          <div class="panel">
             <h2>Facial marker (last 2 seconds)</h2>
             <div class="row"><b id="marker">Not calibrated yet</b></div>
             <div class="row"><span id="reason">Press the button and follow three short steps: relaxed face, brows raised, brows furrowed. The coach learns how far your own brows move.</span></div>
@@ -47,6 +52,9 @@
     <script type="module">
       import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
       import { calibrate, classify, personalise, browGap, MARKER_NAMES } from "./markers.js";
+      import { loadModels, frameMeasure, neutralMeasure, browState, emotion } from "./face_models.js";
+      const models = await loadModels().catch(() => null); // the rules still work without them
+      const percent = (v) => `${Math.round(v * 100)}%`;
       const WINDOW_MS = 2000;
       let recent = []; // frames from the last WINDOW_MS
       const STEPS = [
@@ -105,6 +113,8 @@
           status.textContent = "Live";
           window.__lastFrame = frame; // for tests and console debugging
 
+          const video = $("video");
+          frame.shape = frameMeasure(frame, null, video.videoWidth / video.videoHeight);
           recent.push(frame);
           while (recent.length && frame.t - recent[0].t > WINDOW_MS) recent.shift();
           if (step >= 0) {
@@ -121,6 +131,8 @@
                 const result = personalise(calibrate(captured.neutral), captured.raised, captured.furrowed);
                 $("calibrate").disabled = false;
                 if (result) {
+                  // The neutral face shape is what the trained models compare against.
+                  result.shape = neutralMeasure(captured.neutral.map((f) => f.shape));
                   baseline = result;
                   localStorage.setItem("asl-coach-calibration", JSON.stringify(baseline));
                   $("calibrate").textContent = "Calibrate again";
@@ -133,6 +145,18 @@
             const result = classify(recent, baseline);
             $("marker").textContent = result.marker ? MARKER_NAMES[result.marker] : "–";
             $("reason").textContent = result.reason;
+            if (models && baseline.shape) {
+              const rows = recent.map((f) => f.shape).filter(Boolean);
+              const states = rows.map((m) => browState(models, m, baseline.shape).label);
+              const counts = Object.fromEntries(models.brow.outputs.map((s) => [s, states.filter((v) => v === s).length]));
+              const top = models.brow.outputs.reduce((a, b) => (counts[b] > counts[a] ? b : a));
+              $("browModel").textContent = states.length ? `${top} (${percent(counts[top] / states.length)} of frames)` : "–";
+              const feeling = emotion(models, rows, baseline.shape);
+              $("emotionModel").textContent = feeling ? `${feeling.label} (${percent(Math.max(...feeling.scores))})` : "–";
+              window.__models = { brow: top, emotion: feeling?.label };
+            } else if (models) {
+              $("browModel").textContent = $("emotionModel").textContent = "calibrate again";
+            }
             window.__marker = result;
             window.__baseline = baseline;
           }

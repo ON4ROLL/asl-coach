@@ -130,7 +130,9 @@
         const who = $("who").value.trim() || "anon";
         // Personal brow bars from the live page's calibration, if this person did it.
         const calibration = JSON.parse(localStorage.getItem("asl-coach-calibration") ?? "null");
-        const data = { format: "asl-coach-clips/1", participant: who, face_indices: FACE_KEEP, calibration, clips };
+        const video = $("video");
+        const aspect = video.videoWidth / video.videoHeight || 4 / 3; // needed to measure face shape later
+        const data = { format: "asl-coach-clips/1", participant: who, face_indices: FACE_KEEP, aspect, calibration, clips };
         const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
         const a = Object.assign(document.createElement("a"), { href: url, download: `clips_${who}_${Date.now()}.json` });
         a.click();

@@ -16,6 +16,8 @@ Built for ForgeHacks, 21 to 27 December 2026. Work in progress.
 | Facial marker rules | `web/markers.js` | Decides neutral, yes/no question, wh-question or negation from brow and head movement compared with the learner's own neutral face. No training data. |
 | Test clip scoring | `web/evaluate.html` | Loads recorded clip files and shows how often the rules are right, with a confusion table and the reason for each miss. |
 | Face model training | `training/train_face.py` | Trains a small model on clip files from the recording tool. Files passed to `--test` are never trained on. The rules stay as the fallback. |
+| Trained face models | `web/face_models.js`, `web/face_models.json` | A brow model (raised, furrowed, neutral per frame) and an emotion model (seven emotions per clip), run in the browser next to the rules. |
+| RAVDESS training | `training/train_ravdess.py`, `training/face_features.py` | Trains both face models and scores them on actors held out of training. |
 | Sign list | `training/signs.json` | The 25 signs the hand model learns, picked from the Kaggle dataset's 250. |
 | Data loader | `training/data.py` | Reads the Kaggle parquet clips and builds features the browser can also compute. |
 | Hand model training | `training/train_hand.py` | Trains a small model and scores it on signers held out of training. |
@@ -96,6 +98,31 @@ To check the pipeline without real clips:
 python tests/make_fake_clips.py /tmp/fake-clips
 python training/train_face.py --train /tmp/fake-clips/clips_p[0-3].json --test /tmp/fake-clips/clips_p4.json --out /tmp/face
 ```
+
+## Trained face models
+
+Two small models are trained on [RAVDESS Facial Landmark Tracking](https://doi.org/10.5281/zenodo.3255102)
+(2,452 clips of 24 actors, also on [Kaggle](https://www.kaggle.com/datasets/uwrfkaggler/ravdess-facial-landmark-tracking)):
+
+```
+python training/train_ravdess.py --data <folder with the tracking CSV files> --out runs/ravdess --export web/face_models.json
+```
+
+| Model | Decides | Score on actors held out of training |
+| --- | --- | --- |
+| Brow | raised, furrowed or neutral, per frame | 72.6% of 130,932 frames (chance is 33%) |
+| Emotion | neutral, happy, sad, angry, fearful, disgust or surprised, per clip | 70.3% of 2,452 clips (chance is 14%) |
+
+What these numbers do and do not mean:
+
+- The brow targets are OpenFace's automatic brow scores, not human labels, so the brow score measures agreement with that software.
+- The actors are speaking and singing, not signing, and none of them is a learner in front of a laptop webcam.
+- RAVDESS was tracked with OpenFace and the browser uses MediaPipe. Both are reduced to the same 68 face points and the same nine measurements, each taken relative to the person's own neutral face, but the scores above were not measured on MediaPipe output.
+- The data has no head shakes, so negation always comes from the rule.
+
+The rules stay the default. `web/evaluate.html` scores the rules and the brow model on the same recorded clips so they can be compared on a real learner. Emotion and grammar are separate things in ASL: raised brows mark a yes/no question, not surprise, so the emotion model is for matching affect to emotion signs such as HAPPY and SICK, not for grammar.
+
+**Licence of the trained models.** RAVDESS Facial Landmark Tracking is by Swanson, Livingstone and Russo (2019) and is licensed CC BY-NC-SA 4.0. `web/face_models.json` is derived from it and is shared under the same licence: non-commercial use, with credit, share alike. No RAVDESS data is in this repository.
 
 ## Privacy and limits
 
