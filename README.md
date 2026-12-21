@@ -67,6 +67,12 @@ much further than they can furrow them. So calibration has three short steps:
 relaxed, brows raised, brows furrowed. The bar for each brow marker is then
 half of that learner's own range, never harder than the standard bar.
 
+The furrow has a second signal as well. The muscle that furrows the brows pulls
+their inner ends toward each other, so the coach measures the gap between the
+inner brow points as a share of the distance between the eyes. If that gap
+narrows enough compared with the neutral face, it counts as a furrow even when
+MediaPipe's own furrow score barely moves.
+
 Recorded faces are used only to test the rules, never to train them. Check the
 rule logic with `node --test tests/markers.test.mjs`.
 

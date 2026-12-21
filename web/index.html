@@ -30,6 +30,8 @@
             <div class="bar"><i id="upBar"></i></div>
             <div class="row"><span>Brows furrowed</span><b id="down">0.00</b></div>
             <div class="bar"><i id="downBar"></i></div>
+            <div class="row"><span>Brows pulled together</span><b id="squeeze">calibrate first</b></div>
+            <div class="bar"><i id="squeezeBar"></i></div>
             <div class="row"><span>Head turn (yaw)</span><b id="yaw">0°</b></div>
             <div class="row"><span>Head tilt (pitch)</span><b id="pitch">0°</b></div>
           </div>
@@ -44,7 +46,7 @@
     </main>
     <script type="module">
       import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
-      import { calibrate, classify, personalise, MARKER_NAMES } from "./markers.js";
+      import { calibrate, classify, personalise, browGap, MARKER_NAMES } from "./markers.js";
       const WINDOW_MS = 2000;
       let recent = []; // frames from the last WINDOW_MS
       const STEPS = [
@@ -92,6 +94,12 @@
           $("down").textContent = down.toFixed(2);
           $("upBar").style.width = `${up * 100}%`;
           $("downBar").style.width = `${down * 100}%`;
+          if (baseline?.gap && frame.face) {
+            // How much narrower the gap between the brows is than on the neutral face.
+            const squeeze = Math.max(0, 1 - browGap((i) => frame.face[i]) / baseline.gap);
+            $("squeeze").textContent = `${(squeeze * 100).toFixed(1)}%`;
+            $("squeezeBar").style.width = `${Math.min(100, squeeze * 500)}%`;
+          }
           $("yaw").textContent = frame.head ? `${frame.head.yaw.toFixed(0)}°` : "–";
           $("pitch").textContent = frame.head ? `${frame.head.pitch.toFixed(0)}°` : "–";
           status.textContent = "Live";

@@ -1,7 +1,7 @@
 // Run with: node --test tests/markers.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calibrate, classify, countSwings, evaluateClips, personalise } from "../web/markers.js";
+import { browGap, calibrate, classify, countSwings, evaluateClips, personalise } from "../web/markers.js";
 
 // Builds a made-up clip. These check the logic, not real-world accuracy.
 function clip({ up = 0.05, down = 0.3, yaw = () => 0, n = 45 } = {}) {
@@ -81,4 +81,42 @@ test("a clips file uses the personal bars it carries", () => {
   const clips = [{ marker: "neutral", frames: clip() }, { marker: "wh", frames: clip({ down: 0.37 }) }];
   assert.equal(evaluateClips({ clips }).correct, 1);
   assert.equal(evaluateClips({ clips, calibration: weakFurrow }).correct, 2);
+});
+
+// Brow gap tests. A made-up face: eyes 0.2 apart, inner brows `gap` apart.
+function face(gap) {
+  const pts = [];
+  pts[33] = { x: 0.4, y: 0.5 }; pts[263] = { x: 0.6, y: 0.5 };
+  pts[55] = { x: 0.5 - gap / 2, y: 0.45 }; pts[285] = { x: 0.5 + gap / 2, y: 0.45 };
+  pts[107] = { x: 0.5 - gap / 2, y: 0.43 }; pts[336] = { x: 0.5 + gap / 2, y: 0.43 };
+  return pts;
+}
+const withFace = (frames, gap) => frames.map((f, i) => ({ ...f, face: face(gap + 0.0003 * Math.sin(i)) }));
+const baseGap = calibrate(withFace(clip(), 0.05));
+
+test("brow gap is measured relative to the eyes, so distance from the camera does not matter", () => {
+  assert.ok(Math.abs(browGap((i) => face(0.05)[i]) - 0.25) < 1e-9);
+  const closer = face(0.05).map((p) => p && { x: p.x * 2, y: p.y * 2 });
+  assert.ok(Math.abs(browGap((i) => closer[i]) - 0.25) < 1e-9);
+});
+test("brows pulling together is a wh-question even when the furrow score does not move", () => {
+  assert.equal(classify(withFace(clip(), 0.05), baseGap).marker, "neutral");
+  const r = classify(withFace(clip(), 0.046), baseGap); // 8% narrower, furrow score unchanged
+  assert.equal(r.marker, "wh");
+  assert.ok(r.evidence.browsSqueezedShare > 0.9);
+});
+test("the brow gap bar is personal too, and raised brows still win when the gap is unchanged", () => {
+  const p = personalise(baseGap, withFace(clip({ up: 0.6 }), 0.05), withFace(clip(), 0.048)); // only 4% squeeze
+  assert.ok(p.browSqueeze < 0.05 && p.browSqueeze >= 0.02);
+  assert.equal(classify(withFace(clip(), 0.0485), p).marker, "wh");
+  assert.equal(classify(withFace(clip(), 0.05), p).marker, "neutral");
+  assert.equal(classify(withFace(clip({ up: 0.5 }), 0.05), p).marker, "yes_no");
+});
+test("recorded clips get the brow gap from the points they kept", () => {
+  const face_indices = [33, 55, 107, 263, 285, 336];
+  const packed = (frames, gap) => frames.map((f) => ({ ...f, face: face_indices.map((i) => [face(gap)[i].x, face(gap)[i].y, 0]) }));
+  const r = evaluateClips({ face_indices, clips: [
+    { marker: "neutral", frames: packed(clip(), 0.05) }, { marker: "wh", frames: packed(clip(), 0.046) },
+  ] });
+  assert.equal(r.correct, 2);
 });
