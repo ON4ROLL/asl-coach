@@ -20,6 +20,10 @@ Built for ForgeHacks, 21 to 27 December 2026. Work in progress.
 | RAVDESS training | `training/train_ravdess.py`, `training/face_features.py` | Trains both face models and scores them on actors held out of training. |
 | Learn page | `web/learn.html`, `web/signs.js`, `web/replay.js` | Lists the 25 signs and four face markers with a link to the Lifeprint lesson for each, and replays one real recording per sign as a moving stick figure when `web/demo_clips.json` is present. |
 | Replay export | `training/export_demo_clips.py` | Picks one clear clip per sign from the Kaggle data and saves it as a small landmark replay. |
+| Practice round | `web/practice.html`, `web/practice.js` | Pick a sentence or a drill, sign it, and get the hands and the face checked together, with a plain reading of what you actually said and a timeline of signs against face. |
+| Sentences | `web/sentences.js` | Practice sentences quoted from Lifeprint, each with its source link. Not yet reviewed by a signer. |
+| Hand model in the browser | `web/hand_model.js` | Builds the model's input from MediaPipe landmarks and runs the trained network in plain JavaScript. A parity test checks it against Python. |
+| Sign alignment | `web/align.js` | Scores short windows of a recording and places the expected signs on the windows that fit best, in order. |
 | Sign list | `training/signs.json` | The 25 signs the hand model learns, picked from the Kaggle dataset's 250. |
 | Data loader | `training/data.py` | Reads the Kaggle parquet clips and builds features the browser can also compute. |
 | Hand model training | `training/train_hand.py` | Trains a small model and scores it on signers held out of training. |
@@ -47,8 +51,11 @@ is a Kaggle notebook with that competition added as input, internet on and a GPU
 ```
 
 The first run reads about 10,000 clips and caches the features, which takes a
-few minutes. It prints accuracy on held-out signers after every epoch and
-writes `hand_model.pt` and `metrics.json` to the output folder.
+few minutes. Signers are split three ways: the model trains on most of them,
+the best epoch is picked on three validation signers, and the final score comes
+from four test signers that played no part in either. It writes `hand_model.pt`,
+`metrics.json` and `hand_model.json` to the output folder. Copy `hand_model.json`
+into `web/` and the practice page starts checking signs.
 
 First full run (21 Dec 2026): 9,506 clips of the 25 signs from 21 signers. Trained on 17 signers
 (7,679 clips) and scored on the 4 held out (1,827 clips): **86.8% accuracy on signers the
@@ -59,7 +66,7 @@ To check the pipeline without the real data:
 ```
 pip install -r requirements.txt
 python tests/make_fake_data.py /tmp/fake-asl
-python training/train_hand.py --data /tmp/fake-asl --out /tmp/run --epochs 5 --held-out-signers 2
+python training/train_hand.py --data /tmp/fake-asl --out /tmp/run --epochs 5 --held-out-signers 2 --validation-signers 2
 ```
 
 ## How the face is checked
@@ -84,6 +91,38 @@ MediaPipe's own furrow score barely moves.
 
 Recorded faces are used only to test the rules, never to train them. Check the
 rule logic with `node --test tests/markers.test.mjs`.
+
+## The practice round
+
+`web/practice.html` puts the two halves together. The learner picks a sentence,
+signs it, and the coach reports:
+
+- **Hands.** The hand model was trained on clips of one sign each, so the
+  recording is cut into short overlapping windows, every window is scored, and
+  the signs the sentence asks for are placed on the windows that fit them best,
+  in order. A sign counts as made at 50% confidence or more. If not, the coach
+  says what it looked like instead.
+- **Face.** The marker rules run over the stretch of time the hands were
+  signing, so brows raised only before or after the sentence do not count.
+- **What you actually said.** The signs the coach saw without being told what
+  to expect, and what the face marked. Right signs with a relaxed face read as
+  a statement, and the coach says so. It never invents a translation.
+- **Timing.** A timeline of the signs against brows raised, brows furrowed and
+  head shake.
+
+Sentences come only from Lifeprint pages and carry their source link. The pages
+found so far give questions only, so statements and negation are practised as a
+drill: one sign with a chosen face marker, clearly labelled as a drill and not
+a sentence. Signs in a sentence that are outside the 25 are shown in grey and
+not checked.
+
+## Tune the face thresholds on your own device
+
+Record clips with the recording tool, load them on `web/evaluate.html` and
+press "Suggest thresholds from these clips". The search runs in the browser, so
+the clips never leave the device, and the result can be saved for that device.
+"Copy a summary" gives the scores, the mix-up table and the miss reasons as
+text with no face or hand points in it.
 
 ## Train the face model
 
@@ -138,3 +177,5 @@ The rules stay the default. `web/evaluate.html` scores the rules and the brow mo
 - Recordings use a code name, not a real name.
 - This is a practice aid for beginners, not an interpreter and not a judge of fluent signing.
 - Practice sentences come only from Deaf-led or qualified teaching material, each with a source link.
+- Finding signs inside a whole sentence has only been tested on made-up recordings so far, not on real continuous signing. The hand model learned from single-sign clips, so signs that run together may be missed.
+- The sentence list has not yet been reviewed by a Deaf signer or ASL teacher, and the page says so next to each sentence.

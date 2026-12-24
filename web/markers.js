@@ -29,6 +29,15 @@ export const RULES = {
   minimum: 0.03, // never go below this, or camera noise would count as movement
 };
 
+// Thresholds tuned on this device (see "Score test clips") replace the starting values.
+export const TUNED_KEY = "asl-coach-rules";
+try {
+  const saved = globalThis.localStorage?.getItem(TUNED_KEY);
+  if (saved) Object.assign(RULES, JSON.parse(saved), { tuned: true });
+} catch {
+  // no storage (tests, private mode): keep the starting values
+}
+
 const median = (values) => {
   const v = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (!v.length) return 0;
@@ -110,30 +119,82 @@ export function personalise(neutral, raisedFrames, furrowedFrames, rules = RULES
   };
 }
 
-// Counts left-right swings of at least `threshold` degrees in a yaw series.
-export function countSwings(yaw, threshold = RULES.swing) {
-  const y = yaw.filter(Number.isFinite);
-  if (y.length < 3) return 0;
+// Finds left-right swings of at least `threshold` degrees in a yaw series.
+// Returns the position in the series where each swing was completed.
+export function swingIndexes(yaw, threshold = RULES.swing) {
+  const index = yaw.map((v, i) => i).filter((i) => Number.isFinite(yaw[i]));
+  const y = index.map((i) => yaw[i]);
+  if (y.length < 3) return [];
   // Light smoothing so landmark jitter is not counted as movement.
   const smooth = y.map((_, i) => (y[Math.max(0, i - 1)] + y[i] + y[Math.min(y.length - 1, i + 1)]) / 3);
-  let swings = 0;
+  const found = [];
   let direction = 0; // +1 turning one way, -1 the other, 0 not moving yet
   let high = smooth[0]; // furthest point reached while turning one way
   let low = smooth[0]; // furthest point reached while turning the other way
-  for (const v of smooth) {
+  smooth.forEach((v, i) => {
     if (direction >= 0) high = Math.max(high, v);
     if (direction <= 0) low = Math.min(low, v);
     if (direction >= 0 && high - v >= threshold) {
-      if (direction > 0) swings++;
+      if (direction > 0) found.push(index[i]);
       direction = -1;
       low = v;
     } else if (direction <= 0 && v - low >= threshold) {
-      if (direction < 0) swings++;
+      if (direction < 0) found.push(index[i]);
       direction = 1;
       high = v;
     }
+  });
+  return found;
+}
+
+export const countSwings = (yaw, threshold = RULES.swing) => swingIndexes(yaw, threshold).length;
+
+// The bars a learner's brows must pass. Their own calibrated bars are used
+// unless thresholds were tuned on this device, which then take over.
+export function bars(baseline, rules = RULES) {
+  const own = (key, standard) => (rules.tuned ? standard : baseline[key] ?? standard);
+  return { up: own("browUp", rules.browUp), down: own("browDown", rules.browDown), squeeze: own("browSqueeze", rules.squeeze) };
+}
+
+// What the face is doing in every frame, for the timeline: brows raised,
+// brows furrowed, and the stretches of time the head was shaking.
+export function faceTrack(frames, baseline, rules = RULES) {
+  const bar = bars(baseline, rules);
+  const states = frames.map((frame) => {
+    const x = signals(frame);
+    if (!x) return { t: frame.t, seen: false, up: false, down: false, yaw: NaN };
+    const squeezed = baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= bar.squeeze;
+    const up = x.up - baseline.up >= bar.up;
+    return { t: frame.t, seen: true, up, down: !up && (x.down - baseline.down >= bar.down || squeezed), yaw: x.yaw };
+  });
+  const runs = (key) => {
+    const out = [];
+    let start = null;
+    states.forEach((s, i) => {
+      if (s[key] && start === null) start = s.t;
+      const last = i === states.length - 1;
+      if (start !== null && (!s[key] || last)) {
+        const end = s[key] ? s.t : states[i - 1].t;
+        if (end - start >= 150) out.push([start, end]); // ignore flickers
+        start = null;
+      }
+    });
+    return out;
+  };
+  // Swings less than 1.2 seconds apart belong to the same head shake.
+  const swings = swingIndexes(states.map((s) => s.yaw), rules.swing).map((i) => states[i].t);
+  const shakes = [];
+  for (const t of swings) {
+    const current = shakes.at(-1);
+    if (current && t - current.end <= 1200) { current.end = t; current.swings++; }
+    else shakes.push({ start: t, end: t, swings: 1 });
   }
-  return swings;
+  return {
+    states,
+    raised: runs("up"),
+    furrowed: runs("down"),
+    shakes: shakes.filter((s) => s.swings >= rules.swings).map((s) => [s.start - 400, s.end]),
+  };
 }
 
 // Decides which marker a clip shows and says why.
@@ -141,9 +202,7 @@ export function classify(frames, baseline, rules = RULES) {
   const s = frames.map(signals).filter(Boolean);
   if (s.length < 3 || !baseline) return { marker: null, reason: "Face not seen for long enough." };
   const share = (test) => s.filter(test).length / s.length;
-  const upBar = baseline.browUp ?? rules.browUp; // personal bar if the learner calibrated
-  const downBar = baseline.browDown ?? rules.browDown;
-  const squeezeBar = baseline.browSqueeze ?? rules.squeeze;
+  const { up: upBar, down: downBar, squeeze: squeezeBar } = bars(baseline, rules);
   const squeezed = (x) => baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= squeezeBar;
   const evidence = {
     browsUpShare: share((x) => x.up - baseline.up >= upBar),
@@ -197,4 +256,30 @@ export function evaluateClips(file, rules = RULES) {
   const scored = rows.filter((r) => r.got);
   const correct = scored.filter((r) => r.got === r.expected).length;
   return { baseline, matrix, rows, correct, total: scored.length, accuracy: scored.length ? correct / scored.length : 0 };
+}
+
+// Searches for the thresholds that score best on a clips file. Runs in the
+// browser, so the clips never leave the device. With few clips the result
+// fits those clips more than it fits the person, so treat it as a suggestion.
+export function tune(file, start = RULES) {
+  const grid = {
+    browUp: [0.06, 0.09, 0.12, 0.15, 0.2],
+    browDown: [0.03, 0.05, 0.08, 0.11],
+    squeeze: [0.02, 0.03, 0.05, 0.08],
+    held: [0.25, 0.4, 0.55],
+    swing: [3, 5, 7],
+  };
+  const score = (rules) => evaluateClips(file, { ...rules, tuned: true }).correct;
+  let best = { ...start };
+  let bestScore = score(best);
+  const before = evaluateClips(file, start);
+  // Two passes over one threshold at a time; a change must beat the current score to be kept.
+  for (let pass = 0; pass < 2; pass++)
+    for (const [key, values] of Object.entries(grid))
+      for (const value of values) {
+        const got = score({ ...best, [key]: value });
+        if (got > bestScore) { bestScore = got; best = { ...best, [key]: value }; }
+      }
+  const rules = Object.fromEntries(Object.keys(grid).map((k) => [k, best[k]]));
+  return { rules, correct: bestScore, total: before.total, before: before.correct };
 }

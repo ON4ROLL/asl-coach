@@ -22,3 +22,14 @@ button { background: #3ddc97; color: #06231a; border: 0; font-weight: 600; curso
 button.secondary { background: #2a323c; color: #e8eaed; }
 button:disabled { opacity: 0.5; cursor: default; }
 #status { color: #9aa4ae; }
+.panel h3 { font-size: 0.85rem; margin: 14px 0 4px; color: #9aa4ae; }
+.card { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #101418; line-height: 1.5; }
+.card .gloss { font-size: 1.15rem; font-weight: 600; letter-spacing: 0.02em; }
+.card .gloss .unknown { color: #6b7682; }
+.card .english { color: #9aa4ae; font-style: italic; }
+.card .sub, .card .sub a { color: #9aa4ae; font-size: 0.8rem; }
+.checks { list-style: none; margin: 0; padding: 0; line-height: 1.6; }
+.checks .ok, .verdict.ok { color: #3ddc97; }
+.checks .miss, .verdict.miss { color: #ff8c8c; }
+.checks .sub { color: #9aa4ae; }
+.verdict { font-size: 1.1rem; font-weight: 600; }

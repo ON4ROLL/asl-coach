@@ -1,0 +1,133 @@
+// Sign alignment, face timing and the practice round, on made-up recordings.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { alignSigns, seenSigns, scoreWindows } from "../web/align.js";
+import { analyseRound, feedback, coverage } from "../web/practice.js";
+import { faceTrack, swingIndexes, countSwings, tune, evaluateClips, RULES } from "../web/markers.js";
+import { prepare } from "../web/hand_model.js";
+import { SENTENCES } from "../web/sentences.js";
+import { SIGNS } from "../web/signs.js";
+
+const SIGN_IDS = ["mom", "dad", "dog"];
+const one = (sign, p = 0.9) => SIGN_IDS.map((s) => (s === sign ? p : (1 - p) / 2));
+const win = (start, end, sign, p) => ({ start, end, scores: one(sign, p) });
+
+test("signs are placed in order on the windows that fit them best", () => {
+  const windows = [win(0, 700, "mom"), win(400, 1100, "dog", 0.5), win(800, 1500, "dad"), win(1600, 2300, "dog")];
+  const got = alignSigns(windows, ["mom", "dad", "dog"], SIGN_IDS);
+  assert.deepEqual(got.map((s) => [s.start, s.made]), [[0, true], [800, true], [1600, true]]);
+});
+
+test("a wrong sign is reported with what it looked like", () => {
+  const got = alignSigns([win(0, 700, "mom"), win(800, 1500, "dog")], ["mom", "dad"], SIGN_IDS);
+  assert.equal(got[0].made, true);
+  assert.equal(got[1].made, false);
+  assert.equal(got[1].looksLike, "dog");
+});
+
+test("a recording with room for only one sign leaves the second unplaced", () => {
+  const got = alignSigns([win(0, 700, "mom")], ["mom", "dad"], SIGN_IDS);
+  assert.equal(got[0].made, true);
+  assert.deepEqual(got[1], { sign: "dad", made: false });
+  assert.deepEqual(alignSigns([], ["mom"], SIGN_IDS), [{ sign: "mom", made: false }]);
+});
+
+test("what the coach saw keeps confident windows, in time order, without repeats", () => {
+  const windows = [win(900, 1600, "dad", 0.95), win(0, 700, "mom", 0.8), win(200, 900, "mom", 0.7), win(1700, 2400, "dad", 0.7), win(2500, 3200, "dog", 0.4)];
+  assert.deepEqual(seenSigns(windows, SIGN_IDS).map((s) => s.sign), ["mom", "dad"]);
+});
+
+test("windows are only scored where a hand is visible", () => {
+  const frames = [];
+  for (let t = 0; t <= 3000; t += 50)
+    frames.push({ t, face: null, hands: t >= 1000 && t <= 2000 ? [{ side: "right", points: Array.from({ length: 21 }, (_, k) => [0.5 + k * 0.01, 0.5]) }] : [] });
+  const windows = scoreWindows(frames, () => ({ scores: [1, 0, 0] }));
+  assert.ok(windows.length > 0);
+  assert.ok(windows.every((w) => w.start >= 1000 && w.end <= 2000));
+  assert.deepEqual(scoreWindows(frames.map((f) => ({ ...f, hands: [] })), () => ({ scores: [1] })), []);
+});
+
+// A made-up face recording: 30 frames a second, with brows and head as given.
+const blend = (up, down) => ({ browInnerUp: up, browOuterUpLeft: up, browOuterUpRight: up, browDownLeft: down, browDownRight: down });
+const face = (seconds, at) =>
+  Array.from({ length: seconds * 30 }, (_, i) => {
+    const t = (i * 1000) / 30;
+    const { up = 0.1, down = 0.1, yaw = 0 } = at(t);
+    return { t, blend: blend(up, down), head: { yaw, pitch: 0 }, hands: [], face: null, gap: 0.3 };
+  });
+const baseline = { up: 0.1, down: 0.1, gap: 0.3 };
+
+test("the face track finds when brows were raised and when the head shook", () => {
+  const frames = face(4, (t) => ({ up: t >= 1000 && t < 2000 ? 0.6 : 0.1, yaw: t >= 2500 && t < 3500 ? 12 * Math.sin((t - 2500) / 80) : 0 }));
+  const track = faceTrack(frames, baseline);
+  assert.equal(track.raised.length, 1);
+  assert.ok(Math.abs(track.raised[0][0] - 1000) < 50 && Math.abs(track.raised[0][1] - 2000) < 50);
+  assert.equal(track.furrowed.length, 0);
+  assert.equal(track.shakes.length, 1);
+  assert.ok(track.shakes[0][0] >= 2000 && track.shakes[0][1] <= 3600);
+});
+
+test("swing positions agree with the swing count and skip missing values", () => {
+  const yaw = Array.from({ length: 60 }, (_, i) => (i % 7 === 0 ? NaN : 10 * Math.sin(i / 5)));
+  assert.equal(swingIndexes(yaw).length, countSwings(yaw));
+  assert.ok(swingIndexes(yaw).every((i) => Number.isFinite(yaw[i])));
+});
+
+test("coverage is the share of the span the stretches fill", () => {
+  assert.equal(coverage([[0, 500], [900, 2000]], 0, 1000), 0.6);
+  assert.equal(coverage([], 0, 1000), 0);
+});
+
+test("a face-only round is right when the face matches and says why when it does not", () => {
+  const raised = face(3, () => ({ up: 0.6 }));
+  const task = { signs: ["hungry"], marker: "yes_no" };
+  const good = analyseRound({ frames: raised, baseline, task });
+  assert.equal(good.faceCorrect, true);
+  assert.equal(good.signsCorrect, null);
+  assert.equal(good.correct, true);
+  const bad = analyseRound({ frames: face(3, () => ({})), baseline, task });
+  assert.equal(bad.correct, false);
+  const lines = feedback(bad, (id) => id.toUpperCase());
+  assert.match(lines.face[0].text, /needs raised brows/);
+  assert.match(lines.mirror.join(" "), /reads as a neutral statement, not a yes\/no question/);
+});
+
+test("a round with the hand model runs end to end and reports a missing hand", () => {
+  const model = prepare(JSON.parse(readFileSync(new URL("./fixtures/hand_model_tiny.json", import.meta.url))));
+  const frames = face(3, () => ({ up: 0.6 }));
+  const none = analyseRound({ frames, baseline, task: { signs: ["hungry"], marker: "yes_no" }, handModel: model });
+  assert.equal(none.signsCorrect, false);
+  assert.equal(none.correct, false);
+  assert.match(feedback(none, (id) => id).mirror[0], /No hand was seen/);
+  // With a hand in view every expected sign gets a window and a score.
+  for (const f of frames) if (f.t > 500 && f.t < 2500) f.hands = [{ side: "Left", points: Array.from({ length: 21 }, (_, k) => ({ x: 0.4 + 0.01 * k, y: 0.5 + 0.005 * ((k * 7) % 5) })) }];
+  const some = analyseRound({ frames, baseline, task: { signs: ["hungry"], marker: "yes_no" }, handModel: model });
+  assert.equal(typeof some.signs[0].score, "number");
+  assert.equal(some.judgedOverSigning, true);
+  assert.ok(some.timing.raised > 0.9);
+});
+
+test("every sentence has a source, a marker and only known sign ids", () => {
+  const ids = new Set(SIGNS.map((s) => s.id));
+  for (const s of SENTENCES) {
+    assert.match(s.source, /^https:\/\/www\.lifeprint\.com\//);
+    assert.ok(["yes_no", "wh"].includes(s.marker));
+    assert.equal(s.reviewed, false);
+    assert.ok(s.words.some((w) => w.sign), `${s.gloss} has a sign the coach can check`);
+    for (const w of s.words) assert.ok(w.sign === null || ids.has(w.sign));
+    assert.equal(s.marker === "wh", s.words.some((w) => ["who", "where", "why"].includes(w.sign)));
+  }
+});
+
+test("tuning on a clips file never scores worse than the starting thresholds", () => {
+  // Someone whose raised brows only reach 0.2: the starting bar of 0.15 above a 0.1 rest misses them.
+  const clip = (marker, at) => ({ marker, frames: face(2, at) });
+  const file = { clips: [clip("neutral", () => ({})), clip("neutral", () => ({})), clip("yes_no", () => ({ up: 0.2 })), clip("yes_no", () => ({ up: 0.21 })), clip("wh", () => ({ down: 0.25 }))] };
+  const before = evaluateClips(file, RULES).correct;
+  const got = tune(file);
+  assert.equal(before, 3);
+  assert.equal(got.before, 3);
+  assert.equal(got.correct, 5);
+  assert.ok(got.rules.browUp < RULES.browUp);
+});
