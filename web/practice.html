@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASL coach: practice</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>ASL coach: practice</h1>
+      <p class="sub">Sign the sentence. The coach checks your hands and your face, in your browser. No video leaves this device.</p>
+      <nav><a href="index.html">Live view</a><a href="practice.html">Practice</a><a href="learn.html">Learn the signs</a><a href="record.html">Recording tool</a><a href="evaluate.html">Score test clips</a></nav>
+      <div class="layout" style="margin-top: 12px">
+        <div>
+          <div class="stage">
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <span class="badge" id="status">Loading models…</span>
+          </div>
+          <div class="panel" id="results" hidden style="margin-top: 12px">
+            <h2>Result</h2>
+            <div class="verdict" id="verdict"></div>
+            <h3>Hands</h3>
+            <ul class="checks" id="signLines"></ul>
+            <h3>Face</h3>
+            <ul class="checks" id="faceLines"></ul>
+            <h3>What you actually said</h3>
+            <div id="mirror"></div>
+            <h3>Timing</h3>
+            <canvas id="timeline" width="900" height="170" style="width: 100%"></canvas>
+            <p class="sub" id="timelineNote" style="margin-top: 6px"></p>
+          </div>
+        </div>
+        <div>
+          <div class="panel">
+            <h2>What to practise</h2>
+            <label for="task">Sentence or drill</label>
+            <select id="task"></select>
+            <div id="drill" hidden>
+              <label for="drillSign">Sign</label>
+              <select id="drillSign"></select>
+              <label for="drillMarker">Face</label>
+              <select id="drillMarker"></select>
+            </div>
+            <div class="card" id="card"></div>
+          </div>
+          <div class="panel">
+            <h2>Your turn</h2>
+            <div class="row"><span id="prompt">Loading…</span></div>
+            <button id="neutral" hidden>Set my neutral face (2 seconds)</button>
+            <button id="start" disabled>Start</button>
+            <label style="display: flex; gap: 8px; align-items: center; margin-top: 10px">
+              <input type="checkbox" id="swap" style="width: auto" /> Signs are read wrong? Swap left and right hand
+            </label>
+            <p class="sub" id="modelNote" style="margin-top: 8px"></p>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script type="module">
+      import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
+      import { calibrate, MARKER_NAMES } from "./markers.js";
+      import { loadModels, frameMeasure, neutralMeasure } from "./face_models.js";
+      import { loadHandModel } from "./hand_model.js";
+      import { SIGNS, MARKERS_URL } from "./signs.js";
+      import { SENTENCES } from "./sentences.js";
+      import { analyseRound, feedback, FACE_DOES } from "./practice.js";
+
+      const $ = (id) => document.getElementById(id);
+      const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+      const sign = (id) => SIGNS.find((s) => s.id === id);
+      const gloss = (id) => sign(id)?.gloss ?? id.toUpperCase();
+      const COUNTDOWN_MS = 3000;
+      const NEUTRAL_MS = 2000;
+
+      const faceModels = await loadModels().catch(() => null);
+      const handModel = await loadHandModel().catch(() => null);
+      $("modelNote").textContent = handModel
+        ? `Hand model: ${handModel.signs.length} signs` + (handModel.metrics.test_signer_accuracy ? `, ${Math.round(handModel.metrics.test_signer_accuracy * 100)}% right on signers it never saw.` : ".")
+        : "The hand model file is not here yet, so only your face is checked.";
+
+      // Sentences first, then the drill.
+      const sentenceGroup = el("optgroup");
+      sentenceGroup.label = "Sentences from Lifeprint";
+      SENTENCES.forEach((s, i) => { const o = el("option", s.gloss); o.value = i; sentenceGroup.append(o); });
+      const drillOption = el("option", "Drill: one sign with a face marker");
+      drillOption.value = "drill";
+      $("task").append(sentenceGroup, drillOption);
+      for (const s of SIGNS) { const o = el("option", s.gloss); o.value = s.id; $("drillSign").append(o); }
+      for (const [id, name] of Object.entries(MARKER_NAMES)) { const o = el("option", `${name}: ${FACE_DOES[id]}`); o.value = id; $("drillMarker").append(o); }
+
+      function currentTask() {
+        if ($("task").value === "drill")
+          return { drill: true, signs: [$("drillSign").value], marker: $("drillMarker").value, words: [{ word: gloss($("drillSign").value), sign: $("drillSign").value }] };
+        const s = SENTENCES[Number($("task").value)];
+        return { ...s, signs: s.words.filter((w) => w.sign).map((w) => w.sign) };
+      }
+
+      function showCard() {
+        const task = currentTask();
+        $("drill").hidden = !task.drill;
+        const card = $("card");
+        card.replaceChildren();
+        const line = el("div", null, "gloss");
+        for (const w of task.words) line.append(el("span", w.word, w.sign ? "known" : "unknown"), " ");
+        card.append(line);
+        if (task.english) card.append(el("div", task.english, "english"));
+        card.append(el("div", `Face: ${FACE_DOES[task.marker]} (${MARKER_NAMES[task.marker].toLowerCase()})`));
+        if (task.words.some((w) => !w.sign)) card.append(el("div", "Grey signs are part of the sentence but the coach cannot check them yet.", "sub"));
+        const links = el("div", null, "sub");
+        const link = (text, href) => { const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+        if (task.drill) links.append("A drill, not a sentence. Lessons: ", link(gloss(task.signs[0]), sign(task.signs[0]).url), ", ", link("face markers", MARKERS_URL));
+        else links.append("Source: ", link("Lifeprint", task.source), ". Not yet reviewed by a signer. ", link("Face markers", MARKERS_URL));
+        card.append(links);
+      }
+      for (const id of ["task", "drillSign", "drillMarker"]) $(id).onchange = showCard;
+      showCard();
+
+      $("swap").checked = localStorage.getItem("asl-coach-swap-hands") === "1";
+      $("swap").onchange = () => localStorage.setItem("asl-coach-swap-hands", $("swap").checked ? "1" : "0");
+
+      const saved = localStorage.getItem("asl-coach-calibration");
+      let baseline = saved ? JSON.parse(saved) : null;
+      let mode = "idle"; // idle, neutral, countdown, recording
+      let modeStart = 0;
+      let frames = [];
+      let last = null; // the last round, for tests
+
+      function ready() {
+        mode = "idle";
+        $("neutral").hidden = Boolean(baseline);
+        $("start").disabled = !baseline;
+        $("start").textContent = "Start";
+        $("prompt").textContent = baseline
+          ? "Press Start, wait for the countdown, sign the sentence, then press Done."
+          : "First the coach needs to see your relaxed face. For a better fit, calibrate on the Live view page.";
+      }
+
+      function finish() {
+        const task = currentTask();
+        const result = analyseRound({ frames, baseline, task, handModel, faceModels, swapHands: $("swap").checked });
+        last = window.__round = result;
+        show(result);
+        ready();
+      }
+
+      function show(result) {
+        const lines = feedback(result, gloss);
+        const fill = (id, items) => $(id).replaceChildren(...items.map((l) => el("li", `${l.ok ? "✓" : "✗"} ${l.text}`, l.ok ? "ok" : "miss")));
+        fill("signLines", lines.signs.length ? lines.signs : [{ ok: false, text: handModel ? "This task has no sign the coach can check." : "Not checked: the hand model file is not here yet." }]);
+        if (!lines.signs.length) $("signLines").firstChild.className = "sub";
+        fill("faceLines", lines.face);
+        $("mirror").replaceChildren(...lines.mirror.map((t) => el("div", t)));
+        const v = $("verdict");
+        v.textContent = result.correct
+          ? result.signsCorrect === null ? "Face correct. Hands were not checked." : "Hands and face both correct."
+          : result.faceCorrect ? "Face correct, hands need another go." : result.signsCorrect ? "Hands correct, face needs another go." : "Not yet. See below and try again.";
+        v.className = `verdict ${result.correct ? "ok" : "miss"}`;
+        drawTimeline(result);
+        $("results").hidden = false;
+      }
+
+      function drawTimeline(result) {
+        const canvas = $("timeline");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height, left = 130, rowH = 30;
+        ctx.clearRect(0, 0, W, H);
+        const states = result.track.states;
+        if (!states.length) return;
+        const t0 = states[0].t, t1 = Math.max(states.at(-1).t, t0 + 1);
+        const x = (t) => left + ((t - t0) / (t1 - t0)) * (W - left - 10);
+        const rows = [
+          ["Signs", (result.signs ?? []).filter((s) => s.start !== undefined).map((s) => [s.start, s.end, gloss(s.sign), s.made]), "#3ddc97"],
+          ["Brows raised", result.track.raised, "#ffd23f"],
+          ["Brows furrowed", result.track.furrowed, "#ff8c42"],
+          ["Head shake", result.track.shakes, "#6ab7ff"],
+        ];
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.textBaseline = "middle";
+        rows.forEach(([name, spans, color], r) => {
+          const y = 8 + r * (rowH + 6);
+          ctx.fillStyle = "#9aa4ae";
+          ctx.fillText(name, 4, y + rowH / 2);
+          ctx.fillStyle = "#2a323c";
+          ctx.fillRect(left, y, W - left - 10, rowH);
+          for (const [a, b, label, made] of spans) {
+            ctx.fillStyle = label && !made ? "#d7263d" : color;
+            ctx.fillRect(x(a), y + 3, Math.max(3, x(b) - x(a)), rowH - 6);
+            if (label) { ctx.fillStyle = "#06231a"; ctx.fillText(label, x(a) + 4, y + rowH / 2, Math.max(10, x(b) - x(a) - 6)); }
+          }
+        });
+        ctx.fillStyle = "#9aa4ae";
+        const seconds = (t1 - t0) / 1000;
+        for (let s = 0; s <= seconds; s++) ctx.fillText(`${s}s`, x(t0 + s * 1000) - 6, H - 10);
+        $("timelineNote").textContent = result.signs
+          ? "Green boxes are signs the coach found, red ones are signs it was not sure about. The rows below show what your face did at the same moments."
+          : "What your face did during the recording.";
+      }
+
+      const status = $("status");
+      try {
+        const trackers = await createTrackers();
+        status.textContent = "Waiting for camera…";
+        await startCamera($("video"));
+        ready();
+        $("neutral").onclick = () => { mode = "neutral"; modeStart = performance.now(); frames = []; $("neutral").disabled = true; };
+        $("start").onclick = () => {
+          if (mode === "recording") return finish();
+          mode = "countdown";
+          modeStart = performance.now();
+          frames = [];
+          $("results").hidden = true;
+          $("start").disabled = true;
+        };
+        runLoop(trackers, $("video"), (frame) => {
+          const video = $("video");
+          drawFrame($("overlay"), video, frame);
+          frame.shape = frameMeasure(frame, null, video.videoWidth / video.videoHeight);
+          window.__lastFrame = frame;
+          const elapsed = frame.t - modeStart;
+          status.className = "badge";
+          if (mode === "neutral") {
+            status.textContent = "Relax your face and look at the camera";
+            frames.push(frame);
+            if (elapsed >= NEUTRAL_MS) {
+              const result = calibrate(frames);
+              $("neutral").disabled = false;
+              if (result) {
+                result.shape = neutralMeasure(frames.map((f) => f.shape));
+                baseline = result;
+                localStorage.setItem("asl-coach-calibration", JSON.stringify(baseline));
+              }
+              ready();
+            }
+          } else if (mode === "countdown") {
+            status.textContent = `Get ready… ${Math.ceil((COUNTDOWN_MS - elapsed) / 1000)}`;
+            if (elapsed >= COUNTDOWN_MS) {
+              mode = "recording";
+              modeStart = frame.t;
+              $("start").disabled = false;
+              $("start").textContent = "Done";
+            }
+          } else if (mode === "recording") {
+            status.textContent = "Recording: sign now";
+            status.className = "badge rec";
+            frames.push(frame);
+            // Stop by itself after a generous time for the sentence.
+            if (elapsed >= 4000 + 2000 * currentTask().words.length) finish();
+          } else {
+            status.textContent = "Live";
+          }
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && !$("start").disabled && e.target.tagName !== "SELECT") { e.preventDefault(); $("start").click(); }
+        });
+      } catch (err) {
+        status.textContent = `Could not start: ${err.message}`;
+        console.error(err);
+      }
+    </script>
+  </body>
+</html>

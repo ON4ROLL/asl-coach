@@ -21,16 +21,18 @@
         Load files from the recording tool to see how well the facial marker rules do on them. Each person's neutral clips set
         their baseline. Files are read in this browser and not uploaded.
       </p>
-      <nav><a href="index.html">Live view</a><a href="learn.html">Learn the signs</a><a href="record.html">Recording tool</a><a href="evaluate.html">Score test clips</a></nav>
+      <nav><a href="index.html">Live view</a><a href="practice.html">Practice</a><a href="learn.html">Learn the signs</a><a href="record.html">Recording tool</a><a href="evaluate.html">Score test clips</a></nav>
       <div class="panel" style="margin-top: 12px">
         <h2>Clip files</h2>
         <input id="files" type="file" accept=".json,application/json" multiple />
         <p id="summary" class="sub" style="margin-top: 10px">No files loaded.</p>
+        <p id="tunedNote" class="sub"></p>
+        <button id="reset" class="secondary" hidden>Go back to the starting thresholds</button>
       </div>
       <div id="results"></div>
     </main>
     <script type="module">
-      import { evaluateClips, MARKERS, MARKER_NAMES, RULES } from "./markers.js";
+      import { evaluateClips, tune, MARKERS, MARKER_NAMES, RULES, TUNED_KEY } from "./markers.js";
       import { loadModels, frameMeasure, neutralMeasure, markerFromModel } from "./face_models.js";
       const models = await loadModels().catch(() => null);
 
@@ -49,6 +51,12 @@
           if (got) { total++; if (got === row.expected) correct++; }
         }
         return { correct, total };
+      }
+      if (RULES.tuned) {
+        document.getElementById("tunedNote").textContent = "This device is using thresholds tuned on your clips.";
+        const reset = document.getElementById("reset");
+        reset.hidden = false;
+        reset.onclick = () => { localStorage.removeItem(TUNED_KEY); location.reload(); };
       }
       const el = (tag, text, cls) => {
         const node = document.createElement(tag);
@@ -92,6 +100,40 @@
             grid.append(row);
           }
           panel.append(grid);
+
+          // Tuning happens here in the browser, so the clips stay on this device.
+          const tuneButton = el("button", "Suggest thresholds from these clips", "secondary");
+          const tuneOut = el("div");
+          tuneButton.onclick = () => {
+            const t = tune(data);
+            window.__tuned = t; // for tests
+            const values = Object.entries(t.rules).map(([k, v]) => `${k} ${v}`).join(", ");
+            tuneOut.replaceChildren(el("p", t.correct > t.before
+              ? `Now ${t.before} of ${t.total} correct. With tuned thresholds: ${t.correct} of ${t.total} (${values}).`
+              : `No change found that scores better than ${t.before} of ${t.total}.`));
+            if (t.correct > t.before) {
+              tuneOut.append(el("p", "Tuned on few clips, this fits these clips more than it fits you. Record a fresh file afterwards to check it.", "sub"));
+              const use = el("button", "Use these thresholds on this device");
+              use.onclick = () => { localStorage.setItem(TUNED_KEY, JSON.stringify(t.rules)); location.reload(); };
+              tuneOut.append(use);
+            }
+          };
+          // A text summary with scores only, safe to share: no face or hand points in it.
+          const copyButton = el("button", "Copy a summary without any clip data", "secondary");
+          copyButton.onclick = async () => {
+            const lines = [
+              `Rules: ${r.correct} of ${r.total}`, m && m.total ? `Brow model: ${m.correct} of ${m.total}` : "Brow model: not scored",
+              `Thresholds: ${JSON.stringify(Object.fromEntries(["browUp", "browDown", "squeeze", "held", "swing", "swings"].map((k) => [k, RULES[k]])))}${RULES.tuned ? " (tuned)" : ""}`,
+              "Recorded as -> rules said:",
+              ...MARKERS.map((a) => `  ${a}: ${MARKERS.map((b) => `${b} ${r.matrix[a][b]}`).join(", ")}`),
+              "Misses:",
+              ...r.rows.filter((x) => x.got !== x.expected).map((x) => `  clip ${x.clip}: recorded ${x.expected}, rules ${x.got ?? "no face"}, model ${x.model ?? "-"}. ${x.reason}`),
+            ];
+            window.__summary = lines.join("\n");
+            await navigator.clipboard?.writeText(window.__summary).catch(() => {});
+            copyButton.textContent = "Copied. Paste it in the chat";
+          };
+          panel.append(tuneButton, tuneOut, copyButton);
 
           const misses = r.rows.filter((x) => x.got !== x.expected);
           if (misses.length) {
