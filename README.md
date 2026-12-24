@@ -57,9 +57,19 @@ from four test signers that played no part in either. It writes `hand_model.pt`,
 `metrics.json` and `hand_model.json` to the output folder. Copy `hand_model.json`
 into `web/` and the practice page starts checking signs.
 
-First full run (21 Dec 2026): 9,506 clips of the 25 signs from 21 signers. Trained on 17 signers
-(7,679 clips) and scored on the 4 held out (1,827 clips): **86.8% accuracy on signers the
-model never saw**, where chance is 4%.
+Results on the 25 signs (9,506 clips from 21 signers, chance is 4%):
+
+| Run | Model picked on | Test signers (1,827 clips) |
+| --- | --- | --- |
+| 21 Dec, width 128 | the test signers themselves | 86.8% (optimistic, since the same signers picked the epoch) |
+| 24 Dec, width 128 | 3 validation signers (85.5%) | 83.1% |
+| 24 Dec, width 192 | 3 validation signers (85.8%) | **86.5%** |
+
+The width 192 model is the one in `web/hand_model.json`. It trained on 14
+signers (6,263 clips). Its weakest signs on the test signers are HE/SHE/IT
+(59%), GO (70%), WHY (75%), HAPPY (79%) and NOT (80%). These are scores on
+single-sign clips from the dataset, not on a learner signing whole sentences at
+a webcam.
 
 To check the pipeline without the real data:
 
