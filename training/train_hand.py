@@ -2,7 +2,12 @@
 
     python training/train_hand.py --data /kaggle/input/competitions/asl-signs --out runs/hand
 
-Writes hand_model.pt, metrics.json and a per-epoch log to the --out folder.
+Signers are split three ways. The model trains on most of them, the best epoch
+is picked on a few validation signers, and the reported score comes from test
+signers that played no part in training or in that choice.
+
+Writes hand_model.pt, hand_model.json (for the browser), metrics.json and a
+per-epoch log to the --out folder.
 """
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ class HandNet(nn.Module):
 
     def __init__(self, classes: int, width: int = 128):
         super().__init__()
+        self.width = width
         self.conv = nn.Sequential(
             nn.Conv1d(FEATURES, width, 3, padding=1), nn.BatchNorm1d(width), nn.ReLU(),
             nn.Conv1d(width, width, 3, padding=1), nn.BatchNorm1d(width), nn.ReLU(),
@@ -37,18 +43,56 @@ class HandNet(nn.Module):
         return self.head(h.mean(dim=1))
 
 
-def split_by_signer(signer: np.ndarray, held_out: int, seed: int):
-    """Holds out whole signers so the score reflects people the model has not seen."""
+def export(checkpoint: str | Path, out: str | Path, metrics: dict | None = None):
+    """Writes the model as JSON the browser can run without any ML library.
+
+    Batch norm is folded into the convolutions. Weights are stored as 16-bit
+    floats in base64, which keeps the file under a megabyte.
+    """
+    import base64
+
+    saved = torch.load(checkpoint, map_location="cpu")
+    state = {k: v.double() for k, v in saved["state"].items()}
+    tensors = {}
+    for n, (conv, norm) in enumerate([("conv.0", "conv.1"), ("conv.3", "conv.4")], start=1):
+        scale = state[f"{norm}.weight"] / torch.sqrt(state[f"{norm}.running_var"] + 1e-5)
+        tensors[f"conv{n}.weight"] = state[f"{conv}.weight"] * scale[:, None, None]
+        tensors[f"conv{n}.bias"] = (state[f"{conv}.bias"] - state[f"{norm}.running_mean"]) * scale + state[f"{norm}.bias"]
+    for way in ("", "_reverse"):
+        for part in ("weight_ih", "weight_hh", "bias_ih", "bias_hh"):
+            tensors[f"gru{way}.{part}"] = state[f"gru.{part}_l0{way}"]
+    tensors["head.weight"], tensors["head.bias"] = state["head.1.weight"], state["head.1.bias"]
+    packed = {
+        name: {"shape": list(t.shape),
+               "data": base64.b64encode(t.numpy().astype("<f2").tobytes()).decode()}
+        for name, t in tensors.items()
+    }
+    Path(out).write_text(json.dumps({
+        "format": "asl-coach-hand/1", "signs": saved["signs"], "frames": saved["frames"],
+        "features": saved["features"], "width": saved.get("width", 128),
+        "source": "Trained on the Google Isolated Sign Language Recognition data (CC BY 4.0).",
+        "metrics": metrics or {}, "tensors": packed,
+    }))
+
+
+def split_by_signer(signer: np.ndarray, held_out: int, validation: int, seed: int):
+    """Holds out whole signers so the score reflects people the model has not seen.
+
+    Returns masks for train, validation and test, and the signer ids in the last two.
+    The test signers for a given seed do not depend on how many validation signers there are.
+    """
     people = np.unique(signer)
-    if len(people) <= held_out:
-        raise ValueError(f"need more than {held_out} signers, found {len(people)}")
-    test_people = np.random.default_rng(seed).permutation(people)[:held_out]
-    test = np.isin(signer, test_people)
-    return ~test, test, sorted(int(p) for p in test_people)
+    if len(people) <= held_out + validation:
+        raise ValueError(f"need more than {held_out + validation} signers, found {len(people)}")
+    order = np.random.default_rng(seed).permutation(people)
+    test_people, val_people = order[:held_out], order[held_out : held_out + validation]
+    test, val = np.isin(signer, test_people), np.isin(signer, val_people)
+    return ~(test | val), val, test, sorted(int(p) for p in val_people), sorted(int(p) for p in test_people)
 
 
 def augment(x: torch.Tensor) -> torch.Tensor:
-    """Light changes a webcam would also cause: small rotation, scale and time shift."""
+    """Light changes a webcam would also cause: small rotation, scale, and a clip that
+    starts a little late or ends a little early, as a live window around a sign does."""
     b = x.shape[0]
     shape = x[:, :, :42].reshape(b, FRAMES, 21, 2)
     angle = (torch.rand(b, device=x.device) - 0.5) * 0.5  # about ±14 degrees
@@ -58,8 +102,11 @@ def augment(x: torch.Tensor) -> torch.Tensor:
     where = x[:, :, 42:44] * (1 + (torch.rand(b, 1, 1, device=x.device) - 0.5) * 0.3)
     where = where + torch.randn(b, 1, 2, device=x.device) * 0.15
     out = torch.cat([shape.reshape(b, FRAMES, 42), where, x[:, :, 44:]], dim=2)
-    shift = int(torch.randint(-3, 4, (1,)))
-    return torch.roll(out, shift, dims=1)
+    start = torch.rand(b, 1, device=x.device) * 0.2
+    end = 1 - torch.rand(b, 1, device=x.device) * 0.2
+    steps = torch.linspace(0, 1, FRAMES, device=x.device)[None]
+    pick = ((start + (end - start) * steps) * (FRAMES - 1)).round().long()
+    return torch.gather(out, 1, pick[:, :, None].expand(-1, -1, out.shape[2]))
 
 
 @torch.no_grad()
@@ -76,7 +123,9 @@ def main():
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--batch", type=int, default=128)
     ap.add_argument("--lr", type=float, default=2e-3)
-    ap.add_argument("--held-out-signers", type=int, default=4)
+    ap.add_argument("--width", type=int, default=128)
+    ap.add_argument("--held-out-signers", type=int, default=4, help="test signers, only used for the final score")
+    ap.add_argument("--validation-signers", type=int, default=3, help="signers used to pick the best epoch")
     ap.add_argument("--limit-per-sign", type=int, default=None, help="for quick smoke tests")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -88,19 +137,22 @@ def main():
 
     print("Reading clips…", flush=True)
     X, y, signer, signs = build_dataset(args.data, cache=out / "features.npz", limit_per_sign=args.limit_per_sign)
-    train, test, test_people = split_by_signer(signer, args.held_out_signers, args.seed)
-    print(f"{len(X)} clips, {len(signs)} signs, {len(np.unique(signer))} signers. "
-          f"Train {train.sum()}, held-out {test.sum()} (signers {test_people}). Device: {device}", flush=True)
+    train, val, test, val_people, test_people = split_by_signer(
+        signer, args.held_out_signers, args.validation_signers, args.seed)
+    print(f"{len(X)} clips, {len(signs)} signs, {len(np.unique(signer))} signers. Train {train.sum()}, "
+          f"validation {val.sum()} (signers {val_people}), test {test.sum()} (signers {test_people}). "
+          f"Device: {device}", flush=True)
 
     Xtr, ytr = torch.from_numpy(X[train]), torch.from_numpy(y[train])
+    Xva, yva = torch.from_numpy(X[val]), torch.from_numpy(y[val])
     Xte, yte = torch.from_numpy(X[test]), torch.from_numpy(y[test])
-    model = HandNet(len(signs)).to(device)
+    model = HandNet(len(signs), args.width).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-2)
     steps = args.epochs * max(1, len(Xtr) // args.batch + 1)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps)
     loss_fn = nn.CrossEntropyLoss(label_smoothing=0.1)
 
-    best, log, start = 0.0, [], time.time()
+    best, log, start = -1.0, [], time.time()
     for epoch in range(1, args.epochs + 1):
         model.train()
         order = torch.randperm(len(Xtr))
@@ -116,19 +168,35 @@ def main():
             opt.step()
             sched.step()
             total += loss.item() * len(idx)
-        preds, acc = evaluate(model, Xte, yte, device)
-        log.append({"epoch": epoch, "train_loss": total / len(Xtr), "held_out_accuracy": acc})
-        print(f"epoch {epoch:3d}  loss {total / len(Xtr):.3f}  held-out signer accuracy {acc:.3f}", flush=True)
-        if acc >= best:
-            best = acc
-            torch.save({"state": model.state_dict(), "signs": signs, "frames": FRAMES, "features": FEATURES}, out / "hand_model.pt")
-            per_sign = {s: float((preds[yte.numpy() == i] == i).mean()) for i, s in enumerate(signs) if (yte.numpy() == i).any()}
-            (out / "metrics.json").write_text(json.dumps({
-                "held_out_signer_accuracy": acc, "epoch": epoch, "held_out_signers": test_people,
-                "train_clips": int(train.sum()), "held_out_clips": int(test.sum()),
-                "per_sign_accuracy": per_sign, "log": log,
-            }, indent=2))
-    print(f"Done in {time.time() - start:.0f}s. Best held-out signer accuracy: {best:.3f}. Saved to {out}/")
+        _, val_acc = evaluate(model, Xva, yva, device)
+        log.append({"epoch": epoch, "train_loss": total / len(Xtr), "validation_accuracy": val_acc})
+        print(f"epoch {epoch:3d}  loss {total / len(Xtr):.3f}  validation signer accuracy {val_acc:.3f}", flush=True)
+        if val_acc >= best:
+            best = val_acc
+            torch.save({"state": model.state_dict(), "signs": signs, "frames": FRAMES, "features": FEATURES,
+                        "width": args.width}, out / "hand_model.pt")
+
+    # Score the chosen epoch once on the test signers.
+    model.load_state_dict(torch.load(out / "hand_model.pt")["state"])
+    preds, test_acc = evaluate(model, Xte, yte, device)
+    truth = yte.numpy()
+    per_sign = {s: float((preds[truth == i] == i).mean()) for i, s in enumerate(signs) if (truth == i).any()}
+    confusion = np.zeros((len(signs), len(signs)), int)
+    np.add.at(confusion, (truth, preds), 1)
+    metrics = {
+        "test_signer_accuracy": test_acc, "validation_signer_accuracy": best,
+        "test_signers": test_people, "validation_signers": val_people,
+        "train_clips": int(train.sum()), "validation_clips": int(val.sum()), "test_clips": int(test.sum()),
+        "width": args.width, "epochs": args.epochs, "per_sign_accuracy": per_sign,
+        "confusion": confusion.tolist(), "log": log,
+    }
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
+    export(out / "hand_model.pt", out / "hand_model.json",
+           {k: metrics[k] for k in ("test_signer_accuracy", "validation_signer_accuracy", "test_clips", "per_sign_accuracy")})
+    worst = sorted(per_sign, key=per_sign.get)[:5]
+    print(f"Done in {time.time() - start:.0f}s. Validation {best:.3f}. Test signer accuracy: {test_acc:.3f}.")
+    print("Hardest signs: " + ", ".join(f"{s} {per_sign[s]:.2f}" for s in worst))
+    print(f"Saved to {out}/ (hand_model.json is the file the web app loads)")
 
 
 if __name__ == "__main__":

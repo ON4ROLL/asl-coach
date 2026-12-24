@@ -6,3 +6,4 @@ node_modules/
 *.npz
 clips_*.json
 .DS_Store
+web/demo_clips.json
