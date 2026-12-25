@@ -15,6 +15,28 @@ export function unpack(frame, layout) {
   return { face: take(layout.face), pose: take(layout.pose), left: take(layout.left_hand), right: take(layout.right_hand) };
 }
 
+// The recordings have shoulders but no hips, so the torso is an estimate from
+// the shoulder line: chest a little below it, stomach about one shoulder width
+// below it. Good enough to show where on the body a sign happens.
+export function torso(shoulderL, shoulderR) {
+  if (!shoulderL || !shoulderR) return null;
+  const mid = [(shoulderL[0] + shoulderR[0]) / 2, (shoulderL[1] + shoulderR[1]) / 2];
+  const ax = shoulderR[0] - shoulderL[0], ay = shoulderR[1] - shoulderL[1];
+  const width = Math.hypot(ax, ay);
+  if (!(width > 0)) return null;
+  // Unit vector pointing down the body: at right angles to the shoulders, toward the bottom of the picture.
+  let dx = -ay / width, dy = ax / width;
+  if (dy < 0) { dx = -dx; dy = -dy; }
+  const down = (from, k) => [from[0] + dx * width * k, from[1] + dy * width * k];
+  const toward = (p, k) => [mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k];
+  return {
+    chest: down(mid, 0.3),
+    stomach: down(mid, 0.95),
+    hipL: down(toward(shoulderL, 0.75), 1.4),
+    hipR: down(toward(shoulderR, 0.75), 1.4),
+  };
+}
+
 // The box that holds every point of the clip, so the figure fills the canvas.
 export function bounds(frames) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -49,6 +71,23 @@ export function drawFigure(canvas, frame, layout, box) {
   const [shoulderL, shoulderR, elbowL, elbowR] = g.pose;
 
   // Body first, so the hands are drawn on top of it.
+  const body = torso(shoulderL, shoulderR);
+  if (body) {
+    ctx.fillStyle = "#1f2731";
+    ctx.beginPath();
+    for (const p of [shoulderL, shoulderR, body.hipR, body.hipL]) ctx.lineTo(...at(p));
+    ctx.closePath(); ctx.fill();
+    line(shoulderL, body.hipL, "#4a5663", 2); line(shoulderR, body.hipR, "#4a5663", 2); line(body.hipL, body.hipR, "#4a5663", 2);
+    ctx.font = `${Math.max(10, Math.round(canvas.width / 22))}px system-ui, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const [name, p] of [["chest", body.chest], ["stomach", body.stomach]]) {
+      const [x, y] = at(p);
+      ctx.strokeStyle = "#5d6b7a"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.ellipse(x, y, canvas.width * 0.085, canvas.width * 0.04, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#7f8b98"; ctx.fillText(name, x, y);
+    }
+  }
   line(shoulderL, shoulderR, "#4a5663", 4);
   line(shoulderL, elbowL, "#4a5663", 4);
   line(shoulderR, elbowR, "#4a5663", 4);
@@ -71,6 +110,15 @@ export function drawFigure(canvas, frame, layout, box) {
 // Loops a clip on a canvas, with a short pause before each repeat. Returns stop().
 export function play(canvas, frames, layout, fps = 12) {
   const box = bounds(frames);
+  // Make room for the estimated torso, which reaches below the recorded points.
+  for (const f of frames) {
+    const [shoulderL, shoulderR] = unpack(f, layout).pose;
+    const body = torso(shoulderL, shoulderR);
+    for (const p of body ? [body.hipL, body.hipR] : []) {
+      box.x0 = Math.min(box.x0, p[0]); box.x1 = Math.max(box.x1, p[0]);
+      box.y0 = Math.min(box.y0, p[1]); box.y1 = Math.max(box.y1, p[1]);
+    }
+  }
   const pause = Math.round(fps * 0.7);
   let i = 0;
   const tick = () => {
