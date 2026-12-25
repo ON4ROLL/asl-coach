@@ -8,6 +8,8 @@ const MP_BASE =
 const MODEL_BASE = "https://storage.googleapis.com/mediapipe-models";
 
 import { USED_MESH } from "./face_models.js";
+import { BROW_DOTS } from "./markers.js";
+const BROW_DOT_POINTS = Object.values(BROW_DOTS).flat();
 
 export const vision = await import(`${MP_BASE}/vision_bundle.mjs`);
 const { FilesetResolver, HandLandmarker, FaceLandmarker, DrawingUtils } = vision;
@@ -34,7 +36,7 @@ export const FACE_KEEP = (() => {
     FaceLandmarker.FACE_LANDMARKS_FACE_OVAL,
   ];
   // Nose tip (origin for hand position) plus every point the trained face models measure.
-  const keep = new Set([1, ...USED_MESH]);
+  const keep = new Set([1, ...USED_MESH, ...BROW_DOT_POINTS]);
   for (const s of sets) for (const c of s) keep.add(c.start).add(c.end);
   return [...keep].sort((a, b) => a - b);
 })();
@@ -131,6 +133,11 @@ export function drawFrame(canvas, video, frame) {
     line(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, "#e0e0e0");
     line(FaceLandmarker.FACE_LANDMARKS_LEFT_EYEBROW, "#ffd23f", 3);
     line(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYEBROW, "#ffd23f", 3);
+  }
+  if (frame.face) {
+    // The three dots the brow measure uses on each brow: outer end, middle, inner end.
+    const dots = BROW_DOT_POINTS.map((i) => frame.face[i]).filter(Boolean);
+    draw.drawLandmarks(dots, { color: "#ff4d6d", fillColor: "#ffffff", radius: 4, lineWidth: 2 });
   }
   for (const hand of frame.hands) {
     draw.drawConnectors(hand.points, HandLandmarker.HAND_CONNECTIONS, {

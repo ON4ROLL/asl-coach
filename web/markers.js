@@ -27,6 +27,8 @@ export const RULES = {
   minimumSqueeze: 0.02, // noise floor for the brow gap
   personalShare: 0.5, // share of a learner's own brow range that counts, once measured
   minimum: 0.03, // never go below this, or camera noise would count as movement
+  lift: 0.035, // rise of the three brow dots, as a share of the distance between the eyes
+  innerDrop: 0.02, // how far the inner dot must sink compared with the outer dot for a furrow
 };
 
 // Thresholds tuned on this device (see "Score test clips") replace the starting values.
@@ -50,6 +52,30 @@ const median = (values) => {
 const BROW_INNER = [[55, 285], [107, 336]];
 const EYE_OUTER = [33, 263];
 
+// Three dots on each brow: outer end, middle and inner end (face mesh points).
+export const BROW_DOTS = { outer: [70, 300], middle: [105, 334], inner: [107, 336] };
+
+// Height of each brow dot above the line through the outer eye corners, as a
+// share of the distance between the eyes, averaged over the two brows.
+// Returns { outer, middle, inner, lift, tilt }: lift is the mean of the three
+// and rises when the brows go up; tilt is inner minus outer and falls when the
+// inner ends are pulled down in a furrow. `at` is as for browGap.
+export function browDots(at) {
+  const xy = (i) => { const p = at(i); return p ? [p.x ?? p[0], p.y ?? p[1]] : null; };
+  const a = xy(EYE_OUTER[0]), b = xy(EYE_OUTER[1]);
+  if (!a || !b) return null;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const eyes2 = dx * dx + dy * dy;
+  if (!(eyes2 > 0)) return null;
+  const height = (i) => { const p = xy(i); return p ? Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / eyes2 : NaN; };
+  const out = {};
+  for (const [name, [right, left]] of Object.entries(BROW_DOTS)) out[name] = (height(right) + height(left)) / 2;
+  if (![out.outer, out.middle, out.inner].every(Number.isFinite)) return null;
+  out.lift = (out.outer + out.middle + out.inner) / 3;
+  out.tilt = out.inner - out.outer;
+  return out;
+}
+
 // Gap between the inner brow ends as a share of the distance between the eyes.
 // Dividing by the eye distance keeps it steady when the learner moves closer,
 // further away or turns their head a little. `at` returns the point for a mesh
@@ -68,7 +94,10 @@ export function browGap(at) {
 export function signals(frame) {
   const b = frame.blend ?? {};
   if (b.browInnerUp === undefined) return null; // face not seen
+  const dots = frame.dots ?? (frame.face ? browDots((i) => frame.face[i]) : null);
   return {
+    lift: dots?.lift ?? NaN,
+    tilt: dots?.tilt ?? NaN,
     gap: frame.gap ?? (frame.face ? browGap((i) => frame.face[i]) : NaN),
     up: Math.max(b.browInnerUp, ((b.browOuterUpLeft ?? 0) + (b.browOuterUpRight ?? 0)) / 2),
     down: ((b.browDownLeft ?? 0) + (b.browDownRight ?? 0)) / 2,
@@ -84,6 +113,8 @@ export function calibrate(frames) {
     up: median(s.map((x) => x.up)),
     down: median(s.map((x) => x.down)),
     gap: median(s.map((x) => x.gap)), // 0 if the brow points were not available
+    lift: median(s.map((x) => x.lift)), // 0 if the brow dots were not available
+    tilt: median(s.map((x) => x.tilt)),
     frames: s.length,
   };
 }
@@ -149,6 +180,21 @@ export function swingIndexes(yaw, threshold = RULES.swing) {
 
 export const countSwings = (yaw, threshold = RULES.swing) => swingIndexes(yaw, threshold).length;
 
+// The two brow tests, shared by the clip check and the timeline. A brow counts
+// as raised if MediaPipe's own score rose or the three dots rose; as furrowed
+// if the furrow score rose, the brows pulled together, or the inner dot sank
+// compared with the outer one. Raised wins when both fire.
+export function browTests(baseline, rules = RULES) {
+  const bar = bars(baseline, rules);
+  const hasDots = baseline.lift > 0;
+  const squeezed = (x) => baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= bar.squeeze;
+  const lifted = (x) => hasDots && x.lift - baseline.lift >= rules.lift;
+  const innerSank = (x) => hasDots && baseline.tilt - x.tilt >= rules.innerDrop && !(x.lift - baseline.lift >= rules.lift / 2);
+  const raised = (x) => x.up - baseline.up >= bar.up || lifted(x);
+  const furrowed = (x) => x.down - baseline.down >= bar.down || squeezed(x) || innerSank(x);
+  return { raised, furrowed, squeezed, lifted, innerSank };
+}
+
 // The bars a learner's brows must pass. Their own calibrated bars are used
 // unless thresholds were tuned on this device, which then take over.
 export function bars(baseline, rules = RULES) {
@@ -159,13 +205,12 @@ export function bars(baseline, rules = RULES) {
 // What the face is doing in every frame, for the timeline: brows raised,
 // brows furrowed, and the stretches of time the head was shaking.
 export function faceTrack(frames, baseline, rules = RULES) {
-  const bar = bars(baseline, rules);
+  const test = browTests(baseline, rules);
   const states = frames.map((frame) => {
     const x = signals(frame);
     if (!x) return { t: frame.t, seen: false, up: false, down: false, yaw: NaN };
-    const squeezed = baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= bar.squeeze;
-    const up = x.up - baseline.up >= bar.up;
-    return { t: frame.t, seen: true, up, down: !up && (x.down - baseline.down >= bar.down || squeezed), yaw: x.yaw };
+    const up = test.raised(x);
+    return { t: frame.t, seen: true, up, down: !up && test.furrowed(x), yaw: x.yaw };
   });
   const runs = (key) => {
     const out = [];
@@ -202,13 +247,12 @@ export function classify(frames, baseline, rules = RULES) {
   const s = frames.map(signals).filter(Boolean);
   if (s.length < 3 || !baseline) return { marker: null, reason: "Face not seen for long enough." };
   const share = (test) => s.filter(test).length / s.length;
-  const { up: upBar, down: downBar, squeeze: squeezeBar } = bars(baseline, rules);
-  const squeezed = (x) => baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= squeezeBar;
+  const test = browTests(baseline, rules);
   const evidence = {
-    browsUpShare: share((x) => x.up - baseline.up >= upBar),
-    // Furrowed if either the furrow score rose or the brows pulled together.
-    browsDownShare: share((x) => x.down - baseline.down >= downBar || squeezed(x)),
-    browsSqueezedShare: share(squeezed),
+    browsUpShare: share(test.raised),
+    browsDownShare: share((x) => !test.raised(x) && test.furrowed(x)),
+    browsSqueezedShare: share(test.squeezed),
+    browsLiftedShare: share(test.lifted),
     headSwings: countSwings(s.map((x) => x.yaw), rules.swing),
   };
   let marker = "neutral";
@@ -235,7 +279,10 @@ export function evaluateClips(file, rules = RULES) {
   const where = new Map((file.face_indices ?? []).map((meshIndex, position) => [meshIndex, position]));
   for (const clip of file.clips)
     for (const frame of clip.frames)
-      if (frame.gap === undefined && frame.face) frame.gap = browGap((i) => frame.face[where.get(i)]);
+      if (frame.face) {
+        frame.gap ??= browGap((i) => frame.face[where.get(i)]);
+        frame.dots ??= browDots((i) => frame.face[where.get(i)]);
+      }
   const neutral = file.clips.filter((c) => c.marker === "neutral").flatMap((c) => c.frames);
   const measured = calibrate(neutral);
   const personal = file.calibration ?? {};
@@ -266,6 +313,8 @@ export function tune(file, start = RULES) {
     browUp: [0.06, 0.09, 0.12, 0.15, 0.2],
     browDown: [0.03, 0.05, 0.08, 0.11],
     squeeze: [0.02, 0.03, 0.05, 0.08],
+    lift: [0.02, 0.035, 0.05, 0.08],
+    innerDrop: [0.012, 0.02, 0.03, 0.05],
     held: [0.25, 0.4, 0.55],
     swing: [3, 5, 7],
   };

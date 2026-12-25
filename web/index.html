@@ -32,6 +32,8 @@
             <div class="bar"><i id="downBar"></i></div>
             <div class="row"><span>Brows pulled together</span><b id="squeeze">calibrate first</b></div>
             <div class="bar"><i id="squeezeBar"></i></div>
+            <div class="row"><span>Brow dots: lift</span><b id="lift">calibrate first</b></div>
+            <div class="row"><span>Brow dots: inner end vs outer end</span><b id="tilt">calibrate first</b></div>
             <div class="row"><span>Head turn (yaw)</span><b id="yaw">0°</b></div>
             <div class="row"><span>Head tilt (pitch)</span><b id="pitch">0°</b></div>
           </div>
@@ -51,7 +53,7 @@
     </main>
     <script type="module">
       import { createTrackers, startCamera, runLoop, drawFrame } from "./landmarks.js";
-      import { calibrate, classify, personalise, browGap, MARKER_NAMES } from "./markers.js";
+      import { calibrate, classify, personalise, browGap, browDots, MARKER_NAMES } from "./markers.js";
       import { loadModels, frameMeasure, neutralMeasure, browState, emotion } from "./face_models.js";
       const models = await loadModels().catch(() => null); // the rules still work without them
       const percent = (v) => `${Math.round(v * 100)}%`;
@@ -107,6 +109,15 @@
             const squeeze = Math.max(0, 1 - browGap((i) => frame.face[i]) / baseline.gap);
             $("squeeze").textContent = `${(squeeze * 100).toFixed(1)}%`;
             $("squeezeBar").style.width = `${Math.min(100, squeeze * 500)}%`;
+          }
+          const dots = frame.face && browDots((i) => frame.face[i]);
+          if (baseline?.lift && dots) {
+            // Change from the neutral face, in percent of the distance between the eyes.
+            const signed = (v) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+            $("lift").textContent = signed(dots.lift - baseline.lift);
+            $("tilt").textContent = signed(dots.tilt - baseline.tilt);
+          } else if (baseline && !baseline.lift) {
+            $("lift").textContent = $("tilt").textContent = "calibrate again";
           }
           $("yaw").textContent = frame.head ? `${frame.head.yaw.toFixed(0)}°` : "–";
           $("pitch").textContent = frame.head ? `${frame.head.pitch.toFixed(0)}°` : "–";
