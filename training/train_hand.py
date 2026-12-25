@@ -90,6 +90,18 @@ def split_by_signer(signer: np.ndarray, held_out: int, validation: int, seed: in
     return ~(test | val), val, test, sorted(int(p) for p in val_people), sorted(int(p) for p in test_people)
 
 
+def ablate(X: np.ndarray, without: str | None) -> np.ndarray:
+    """Removes one ingredient from every clip, for the ablation runs."""
+    X = X.copy()
+    if without == "shape":
+        X[:, :, :42] = 0  # the model no longer sees the handshape
+    elif without == "location":
+        X[:, :, 42:44] = 0  # nor where the hand is relative to the face
+    elif without == "motion":
+        X[:] = X[:, FRAMES // 2 : FRAMES // 2 + 1]  # one still frame, repeated
+    return X
+
+
 def augment(x: torch.Tensor) -> torch.Tensor:
     """Light changes a webcam would also cause: small rotation, scale, and a clip that
     starts a little late or ends a little early, as a live window around a sign does."""
@@ -128,6 +140,8 @@ def main():
     ap.add_argument("--validation-signers", type=int, default=3, help="signers used to pick the best epoch")
     ap.add_argument("--limit-per-sign", type=int, default=None, help="for quick smoke tests")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--without", choices=["shape", "location", "motion", "augment"], default=None,
+                    help="ablation: train and score without one ingredient, to see what it adds")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -137,6 +151,7 @@ def main():
 
     print("Reading clips…", flush=True)
     X, y, signer, signs = build_dataset(args.data, cache=out / "features.npz", limit_per_sign=args.limit_per_sign)
+    X = ablate(X, args.without)
     train, val, test, val_people, test_people = split_by_signer(
         signer, args.held_out_signers, args.validation_signers, args.seed)
     print(f"{len(X)} clips, {len(signs)} signs, {len(np.unique(signer))} signers. Train {train.sum()}, "
@@ -161,7 +176,9 @@ def main():
             idx = order[i : i + args.batch]
             if len(idx) < 2:
                 continue
-            xb, yb = augment(Xtr[idx].to(device)), ytr[idx].to(device)
+            xb, yb = Xtr[idx].to(device), ytr[idx].to(device)
+            if args.without != "augment":
+                xb = augment(xb)
             loss = loss_fn(model(xb), yb)
             opt.zero_grad()
             loss.backward()
@@ -187,14 +204,15 @@ def main():
         "test_signer_accuracy": test_acc, "validation_signer_accuracy": best,
         "test_signers": test_people, "validation_signers": val_people,
         "train_clips": int(train.sum()), "validation_clips": int(val.sum()), "test_clips": int(test.sum()),
-        "width": args.width, "epochs": args.epochs, "per_sign_accuracy": per_sign,
+        "width": args.width, "epochs": args.epochs, "without": args.without, "per_sign_accuracy": per_sign,
         "confusion": confusion.tolist(), "log": log,
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
-    export(out / "hand_model.pt", out / "hand_model.json",
-           {k: metrics[k] for k in ("test_signer_accuracy", "validation_signer_accuracy", "test_clips", "per_sign_accuracy")})
+    if not args.without:  # ablation models are for the chart, not for the app
+        export(out / "hand_model.pt", out / "hand_model.json",
+               {k: metrics[k] for k in ("test_signer_accuracy", "validation_signer_accuracy", "test_clips", "per_sign_accuracy")})
     worst = sorted(per_sign, key=per_sign.get)[:5]
-    print(f"Done in {time.time() - start:.0f}s. Validation {best:.3f}. Test signer accuracy: {test_acc:.3f}.")
+    print(f"Done in {time.time() - start:.0f}s. Without: {args.without}. Validation {best:.3f}. Test signer accuracy: {test_acc:.3f}.")
     print("Hardest signs: " + ", ".join(f"{s} {per_sign[s]:.2f}" for s in worst))
     print(f"Saved to {out}/ (hand_model.json is the file the web app loads)")
 
