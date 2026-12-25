@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 350" width="760" height="350" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<title id="t">What each ingredient adds to the hand model</title>
+<desc id="d">Accuracy on four signers held out of training, 1,827 clips, 25 signs. Full model 84.3%, no augmentation 86.7%, no location 81.1%, no movement 75.0%, no hand shape 33.1%. Chance is 4%.</desc>
+<rect width="760" height="350" fill="#ffffff"/>
+<text x="20" y="28" font-size="16" font-weight="600" fill="#191919">What each ingredient adds to the hand model</text>
+<text x="20" y="48" font-size="12" fill="#666666">Accuracy on 4 signers held out of training (1,827 clips, 25 signs). One run each.</text>
+<line x1="250.0" y1="64" x2="250.0" y2="284" stroke="#e7e7e7" stroke-width="1"/>
+<text x="250.0" y="300" font-size="11" fill="#666666" text-anchor="middle">0%</text>
+<line x1="360.0" y1="64" x2="360.0" y2="284" stroke="#e7e7e7" stroke-width="1"/>
+<text x="360.0" y="300" font-size="11" fill="#666666" text-anchor="middle">25%</text>
+<line x1="470.0" y1="64" x2="470.0" y2="284" stroke="#e7e7e7" stroke-width="1"/>
+<text x="470.0" y="300" font-size="11" fill="#666666" text-anchor="middle">50%</text>
+<line x1="580.0" y1="64" x2="580.0" y2="284" stroke="#e7e7e7" stroke-width="1"/>
+<text x="580.0" y="300" font-size="11" fill="#666666" text-anchor="middle">75%</text>
+<line x1="690.0" y1="64" x2="690.0" y2="284" stroke="#e7e7e7" stroke-width="1"/>
+<text x="690.0" y="300" font-size="11" fill="#666666" text-anchor="middle">100%</text>
+<text x="238" y="84.0" font-size="13" fill="#191919" text-anchor="end">Full model</text>
+<text x="238" y="98.0" font-size="10.5" fill="#666666" text-anchor="end">all four ingredients</text>
+<path d="M250,75.0 h366.9 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-366.9 z" fill="#257de0"/>
+<text x="628.9" y="90.5" font-size="13" font-weight="600" fill="#191919">84.3%</text>
+<text x="238" y="128.0" font-size="13" fill="#191919" text-anchor="end">No augmentation</text>
+<text x="238" y="142.0" font-size="10.5" fill="#666666" text-anchor="end">same inputs, trained without random changes</text>
+<path d="M250,119.0 h377.5 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-377.5 z" fill="#257de0"/>
+<text x="639.5" y="134.5" font-size="13" font-weight="600" fill="#191919">86.7%</text>
+<text x="238" y="172.0" font-size="13" fill="#191919" text-anchor="end">No location</text>
+<text x="238" y="186.0" font-size="10.5" fill="#666666" text-anchor="end">where the hand is relative to the face</text>
+<path d="M250,163.0 h352.8 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-352.8 z" fill="#257de0"/>
+<text x="614.8" y="178.5" font-size="13" font-weight="600" fill="#191919">81.1%</text>
+<text x="238" y="216.0" font-size="13" fill="#191919" text-anchor="end">No movement</text>
+<text x="238" y="230.0" font-size="10.5" fill="#666666" text-anchor="end">one still frame instead of the whole sign</text>
+<path d="M250,207.0 h326.0 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-326.0 z" fill="#257de0"/>
+<text x="588.0" y="222.5" font-size="13" font-weight="600" fill="#191919">75.0%</text>
+<text x="238" y="260.0" font-size="13" fill="#191919" text-anchor="end">No hand shape</text>
+<text x="238" y="274.0" font-size="10.5" fill="#666666" text-anchor="end">finger positions removed</text>
+<path d="M250,251.0 h141.6 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-141.6 z" fill="#257de0"/>
+<text x="403.6" y="266.5" font-size="13" font-weight="600" fill="#191919">33.1%</text>
+<line x1="267.6" y1="60" x2="267.6" y2="284" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="272.6" y="70" font-size="11" fill="#666666">Chance 4%</text>
+<text x="20" y="335" font-size="11" fill="#666666">Two runs of the full model scored 84.3% and 86.5%, so differences of about 2 points are noise.</text>
+</svg>
