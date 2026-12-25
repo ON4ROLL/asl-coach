@@ -50,4 +50,7 @@ export const FACE_MARKERS = [
 // Signs whose hand close-up is left out of "How to sign it", because the flat
 // stick drawing reads as a different handshape than the lesson describes or
 // cannot be read at all. Remove an id here to show its close-up again.
-export const NO_CLOSE_UP = new Set(["hungry", "home"]);
+export const NO_CLOSE_UP = new Set([
+  "hungry", "home", "drink", "dog", "water", "like", // drawn as a different handshape
+  "who", "why", "yes", "that", "book", "see", "sick", "no", // cannot be read
+]);
