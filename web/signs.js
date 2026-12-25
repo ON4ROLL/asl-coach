@@ -20,18 +20,18 @@ export const SIGNS = [
   { id: "mom", gloss: "MOM", group: "People and things", url: page("m", "mom"), cue: { hand: "open 5 hand", where: "thumb tip on the chin", move: "touch, or tap twice" } },
   { id: "dad", gloss: "DAD", group: "People and things", url: page("d", "dad"), cue: { hand: "open 5 hand", where: "thumb tip on the forehead", move: "tap lightly" } },
   { id: "dog", gloss: "DOG", group: "People and things", url: page("d", "dog"), cue: { hand: "middle finger on the thumb, index finger out", where: null, move: "snap the middle finger off the thumb, twice" } },
-  { id: "book", gloss: "BOOK", group: "People and things", url: page("b", "book"), cue: { hand: "two flat hands", where: null, move: "open them, twice" } },
+  { id: "book", gloss: "BOOK", group: "People and things", url: page("b", "book"), cue: { hand: "both hands, flat", where: null, move: "open them, twice" } },
   { id: "water", gloss: "WATER", group: "People and things", url: page("w", "water"), cue: { hand: "W hand", where: "mouth", move: "tap the index finger on the mouth twice" } },
   { id: "home", gloss: "HOME", group: "People and things", url: page("h", "home"), cue: { hand: "fingertips and thumb together", where: "cheek, near the mouth", move: "touch, move toward the ear, touch again" } },
   { id: "like", gloss: "LIKE", group: "Actions", url: page("l", "like"), cue: { hand: "finger and thumb close into an 8 hand", where: "just out from the chest", move: "pull forward as they close" } },
-  { id: "have", gloss: "HAVE", group: "Actions", url: page("h", "have"), cue: { hand: "bent hands", where: "upper chest", move: "bring them back to touch the chest" } },
-  { id: "go", gloss: "GO", group: "Actions", url: page("g", "go"), cue: { hand: "index fingers", where: null, move: "throw them forward in a small arc, once" } },
+  { id: "have", gloss: "HAVE", group: "Actions", url: page("h", "have"), cue: { hand: "both hands, bent", where: "upper chest", move: "bring them back to touch the chest" } },
+  { id: "go", gloss: "GO", group: "Actions", url: page("g", "go"), cue: { hand: "both index fingers", where: null, move: "throw them forward in a small arc, once" } },
   { id: "see", gloss: "SEE", group: "Actions", url: page("s", "see"), cue: { hand: "V hand, palm toward you", where: null, move: null } },
   { id: "drink", gloss: "DRINK", group: "Actions", url: page("d", "drink"), cue: { hand: "C hand", where: "mouth", move: "a short arc to the mouth" } },
   { id: "find", gloss: "FIND", group: "Actions", url: page("f", "find"), cue: { hand: "thumb and index finger touch", where: null, move: null } },
   { id: "hungry", gloss: "HUNGRY", group: "Feelings", url: page("h", "hungry"), cue: { hand: "C hand", where: "middle of the chest", move: "slide it down once" } },
   { id: "happy", gloss: "HAPPY", group: "Feelings", url: page("h", "happy"), cue: { hand: "flat hand, palm toward you", where: "chest", move: "circle forward, down, back and up, repeated" } },
-  { id: "sick", gloss: "SICK", group: "Feelings", url: page("s", "sick"), cue: { hand: "5 hands with the middle finger bent", where: "forehead and stomach", move: "bring both hands in to touch" } },
+  { id: "sick", gloss: "SICK", group: "Feelings", url: page("s", "sick"), cue: { hand: "both hands open, middle finger bent", where: "forehead and stomach", move: "bring both hands in to touch" } },
   { id: "hello", gloss: "HELLO", group: "Greetings", url: page("h", "hello"), cue: { hand: null, where: null, move: "wave side to side" } },
 ];
 
@@ -53,4 +53,5 @@ export const FACE_MARKERS = [
 export const NO_CLOSE_UP = new Set([
   "hungry", "home", "drink", "dog", "water", "like", // drawn as a different handshape
   "who", "why", "yes", "that", "book", "see", "sick", "no", // cannot be read
+  "hello", "hesheit", // the lesson text names no handshape to check the drawing against
 ]);
