@@ -82,3 +82,8 @@ body.practice select { padding: 6px 8px; }
   .practice-grid .cue { line-height: 1.2; }
 }
 .card p.cue { margin: 2px 0; font-size: 0.82rem; color: #c3ccd6; }
+figure.shape { margin: 0; flex: none; text-align: center; }
+figure.shape img { display: block; width: 104px; height: 104px; object-fit: contain; background: #fff; border-radius: 8px; padding: 4px; box-sizing: border-box; }
+figure.shape figcaption { font-size: 0.72rem; color: #9aa4ae; margin-top: 2px; }
+.card figure.shape { margin: 6px 0; text-align: left; }
+@media (max-height: 640px) and (min-width: 901px) { .practice-grid figure.shape img { width: 92px; height: 92px; } }

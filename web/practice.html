@@ -66,7 +66,7 @@
       import { calibrate, MARKER_NAMES } from "./markers.js";
       import { loadModels, frameMeasure, neutralMeasure } from "./face_models.js";
       import { loadHandModel } from "./hand_model.js";
-      import { SIGNS, MARKERS_URL, NO_CLOSE_UP } from "./signs.js";
+      import { SIGNS, MARKERS_URL, NO_CLOSE_UP, shapePicture } from "./signs.js";
       import { SENTENCES } from "./sentences.js";
       import { analyseRound, feedback, FACE_DOES } from "./practice.js";
       import { play, handCloseUp } from "./replay.js";
@@ -116,15 +116,21 @@
         for (const id of [...new Set(task.signs)]) {
           const item = el("div", null, "howto-sign");
           const frames = demo?.signs?.[id];
+          const picture = shapePicture(sign(id));
           if (frames) {
             const body = Object.assign(el("canvas"), { width: 220, height: 220 });
             body.setAttribute("aria-label", `Moving stick figure signing ${gloss(id)}`);
             const hand = Object.assign(el("canvas"), { width: 220, height: 220 });
             hand.setAttribute("aria-label", `Close-up of the hand signing ${gloss(id)}`);
-            const close = !NO_CLOSE_UP.has(id);
+            const close = !picture && !NO_CLOSE_UP.has(id);
             item.append(body, ...(close ? [hand] : []));
             stopReplays.push(play(body, frames, demo.layout, demo.fps, close ? [[hand, handCloseUp(frames, demo.layout)]] : []));
             shown++;
+          }
+          if (picture) {
+            const fig = el("figure", null, "shape");
+            fig.append(Object.assign(el("img"), { src: picture.src, alt: `Drawing of the ${picture.name}`, width: 104, height: 104 }), el("figcaption", picture.name));
+            item.append(fig);
           }
           const text = el("div", null, "cue");
           text.append(el("b", gloss(id)));
@@ -138,8 +144,8 @@
           box.append(item);
         }
         $("howtoNote").textContent = shown
-          ? "One real recording per sign. Chest and stomach are estimated."
-          : task.signs.length ? "Notes are from the Lifeprint lesson for each sign." : "";
+          ? "One real recording per sign, chest and stomach estimated. Drawings show the handshape only (Wikimedia Commons, public domain)."
+          : task.signs.length ? "Drawings show the handshape only (Wikimedia Commons, public domain)." : "";
         window.__howto = { signs: task.signs.length, replays: shown }; // for tests
       }
 
