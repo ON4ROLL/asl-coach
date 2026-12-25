@@ -7,6 +7,9 @@ practice tools only look at the hands. This one looks at both.
 
 Built for ForgeHacks, 21 to 27 December 2026. Work in progress.
 
+**Try it in your browser, nothing to install:** https://on4roll.github.io/asl-coach/practice.html
+(needs a webcam; everything runs on your device).
+
 ## What is here so far
 
 | Part | Where | What it does |
