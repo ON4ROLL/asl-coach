@@ -33,3 +33,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .checks .miss, .verdict.miss { color: #ff8c8c; }
 .checks .sub { color: #9aa4ae; }
 .verdict { font-size: 1.1rem; font-weight: 600; }
+.howto { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.howto-sign { display: flex; flex-direction: column; gap: 4px; }
+.howto-sign canvas { width: 100%; aspect-ratio: 1; background: #101418; border-radius: 8px; }
+.howto-sign a { color: #3ddc97; font-size: 0.8rem; }

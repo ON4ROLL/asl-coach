@@ -137,6 +137,15 @@ the clips never leave the device, and the result can be saved for that device.
 "Copy a summary" gives the scores, the mix-up table and the miss reasons as
 text with no face or hand points in it.
 
+The brows are also measured from three dots on each brow: outer end, middle
+and inner end. Each dot's height above the line through the eye corners is
+taken as a share of the distance between the eyes, so it does not change when
+the learner moves closer or further away. All three rising reads as raised
+brows. The inner dot sinking compared with the outer one reads as a furrow.
+The dots are drawn on the camera picture and their change from neutral is
+shown on the live page. The bars (3.5% and 2% of the eye distance) are starting
+values that have not been tuned on real faces yet.
+
 ## Train the face model
 
 The trained face model is optional. It reads the same clip files the recording

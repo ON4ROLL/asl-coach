@@ -120,3 +120,49 @@ test("recorded clips get the brow gap from the points they kept", () => {
   ] });
   assert.equal(r.correct, 2);
 });
+
+// Three dots per brow. A made-up face: eyes level at y 0.5, brows above them.
+import { browDots, BROW_DOTS } from "../web/markers.js";
+const dotFace = ({ raise = 0, innerDrop = 0, scale = 1 } = {}) => {
+  const f = {};
+  const put = (i, x, y) => (f[i] = { x: 0.5 + (x - 0.5) * scale, y: 0.5 + (y - 0.5) * scale });
+  put(33, 0.4, 0.5); put(263, 0.6, 0.5);
+  put(70, 0.39, 0.46 - raise); put(300, 0.61, 0.46 - raise);
+  put(105, 0.43, 0.45 - raise); put(334, 0.57, 0.45 - raise);
+  put(107, 0.47, 0.455 - raise + innerDrop); put(336, 0.53, 0.455 - raise + innerDrop);
+  put(55, 0.47, 0.47); put(285, 0.53, 0.47);
+  return f;
+};
+const dotClip = (options, n = 30) => Array.from({ length: n }, (_, i) => ({
+  t: i * 33, blend: { browInnerUp: 0.1, browOuterUpLeft: 0.1, browOuterUpRight: 0.1, browDownLeft: 0.1, browDownRight: 0.1 },
+  head: { yaw: 0, pitch: 0 }, face: dotFace(options),
+}));
+
+test("brow dots give heights that do not change with distance from the camera", () => {
+  const near = browDots((i) => dotFace()[i]);
+  const far = browDots((i) => dotFace({ scale: 0.5 })[i]);
+  assert.ok(Math.abs(near.outer - 0.2) < 1e-9 && Math.abs(near.middle - 0.25) < 1e-9);
+  assert.ok(Math.abs(near.lift - far.lift) < 1e-9);
+  assert.ok(Math.abs(near.tilt - far.tilt) < 1e-9);
+  assert.equal(browDots(() => undefined), null);
+  assert.deepEqual(Object.keys(BROW_DOTS), ["outer", "middle", "inner"]);
+});
+
+test("raised dots read as a yes/no question even when MediaPipe's brow score stays flat", () => {
+  const base = calibrate(dotClip());
+  assert.ok(base.lift > 0);
+  const got = classify(dotClip({ raise: 0.012 }), base); // 6% of the eye distance
+  assert.equal(got.marker, "yes_no");
+  assert.equal(got.evidence.browsLiftedShare, 1);
+});
+
+test("an inner dot that sinks reads as a wh-question, and small wobble reads as neutral", () => {
+  const base = calibrate(dotClip());
+  assert.equal(classify(dotClip({ innerDrop: 0.006 }), base).marker, "wh"); // 3% of the eye distance
+  assert.equal(classify(dotClip({ raise: 0.002, innerDrop: 0.001 }), base).marker, "neutral");
+});
+
+test("a baseline saved before the dots existed still works", () => {
+  const old = { up: 0.1, down: 0.1, gap: 0.3 };
+  assert.equal(classify(dotClip({ raise: 0.012 }), old).marker, "neutral");
+});

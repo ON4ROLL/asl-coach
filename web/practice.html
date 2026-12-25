@@ -46,6 +46,11 @@
             <div class="card" id="card"></div>
           </div>
           <div class="panel">
+            <h2>How to sign it</h2>
+            <div id="howto" class="howto"></div>
+            <p class="sub" id="howtoNote" style="margin-top: 8px"></p>
+          </div>
+          <div class="panel">
             <h2>Your turn</h2>
             <div class="row"><span id="prompt">Loading…</span></div>
             <button id="neutral" hidden>Set my neutral face (2 seconds)</button>
@@ -66,6 +71,7 @@
       import { SIGNS, MARKERS_URL } from "./signs.js";
       import { SENTENCES } from "./sentences.js";
       import { analyseRound, feedback, FACE_DOES } from "./practice.js";
+      import { play } from "./replay.js";
 
       const $ = (id) => document.getElementById(id);
       const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -97,6 +103,35 @@
         return { ...s, signs: s.words.filter((w) => w.sign).map((w) => w.sign) };
       }
 
+      // Replays are optional: without the file each sign still links to its lesson.
+      const demo = await fetch("demo_clips.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      let stopReplays = [];
+      function showHowTo(task) {
+        stopReplays.forEach((stop) => stop());
+        stopReplays = [];
+        const box = $("howto");
+        box.replaceChildren();
+        let shown = 0;
+        for (const id of [...new Set(task.signs)]) {
+          const item = el("div", null, "howto-sign");
+          item.append(el("b", gloss(id)));
+          const frames = demo?.signs?.[id];
+          if (frames) {
+            const canvas = Object.assign(el("canvas"), { width: 240, height: 240 });
+            canvas.setAttribute("aria-label", `Moving stick figure signing ${gloss(id)}`);
+            item.append(canvas);
+            stopReplays.push(play(canvas, frames, demo.layout, demo.fps));
+            shown++;
+          }
+          item.append(Object.assign(el("a", frames ? "Full lesson on Lifeprint" : `Watch how to sign ${gloss(id)} on Lifeprint`), { href: sign(id).url, target: "_blank", rel: "noopener" }));
+          box.append(item);
+        }
+        $("howtoNote").textContent = shown
+          ? "The figure replays one real recording as a rough guide (green is the signer's left hand, yellow the right). The Lifeprint lesson is the reference."
+          : task.signs.length ? "Each link opens the lesson in a new tab." : "";
+        window.__howto = { signs: task.signs.length, replays: shown }; // for tests
+      }
+
       function showCard() {
         const task = currentTask();
         $("drill").hidden = !task.drill;
@@ -113,6 +148,7 @@
         if (task.drill) links.append("A drill, not a sentence. Lessons: ", link(gloss(task.signs[0]), sign(task.signs[0]).url), ", ", link("face markers", MARKERS_URL));
         else links.append("Source: ", link("Lifeprint", task.source), ". Not yet reviewed by a signer. ", link("Face markers", MARKERS_URL));
         card.append(links);
+        showHowTo(task);
       }
       for (const id of ["task", "drillSign", "drillMarker"]) $(id).onchange = showCard;
       showCard();
@@ -129,10 +165,11 @@
 
       function ready() {
         mode = "idle";
-        $("neutral").hidden = Boolean(baseline);
-        $("start").disabled = !baseline;
+        const current = Boolean(baseline?.lift); // older saved faces lack the brow dots
+        $("neutral").hidden = current;
+        $("start").disabled = !current;
         $("start").textContent = "Start";
-        $("prompt").textContent = baseline
+        $("prompt").textContent = current
           ? "Press Start, wait for the countdown, sign the sentence, then press Done."
           : "First the coach needs to see your relaxed face. For a better fit, calibrate on the Live view page.";
       }
@@ -228,7 +265,7 @@
               $("neutral").disabled = false;
               if (result) {
                 result.shape = neutralMeasure(frames.map((f) => f.shape));
-                baseline = result;
+                baseline = { ...baseline, ...result }; // keeps personal brow bars from the Live view
                 localStorage.setItem("asl-coach-calibration", JSON.stringify(baseline));
               }
               ready();
