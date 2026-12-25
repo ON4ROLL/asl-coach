@@ -133,6 +133,7 @@
             if (value) { const line = el("div"); line.append(el("span", `${label}: `), value); text.append(line); }
           const partial = !(cue.hand && cue.where && cue.move);
           text.append(Object.assign(el("a", partial ? "The lesson shows the rest" : "Lifeprint lesson"), { href: sign(id).url, target: "_blank", rel: "noopener" }));
+          if (sign(id).also) text.append(Object.assign(el("a", "Handspeak entry"), { href: sign(id).also, target: "_blank", rel: "noopener" }));
           item.append(text);
           box.append(item);
         }
