@@ -78,14 +78,14 @@ export function drawFigure(canvas, frame, layout, box) {
     for (const p of [shoulderL, shoulderR, body.hipR, body.hipL]) ctx.lineTo(...at(p));
     ctx.closePath(); ctx.fill();
     line(shoulderL, body.hipL, "#4a5663", 2); line(shoulderR, body.hipR, "#4a5663", 2); line(body.hipL, body.hipR, "#4a5663", 2);
-    ctx.font = `${Math.max(10, Math.round(canvas.width / 22))}px system-ui, sans-serif`;
+    ctx.font = `${Math.max(11, Math.round(canvas.width / 17))}px system-ui, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (const [name, p] of [["chest", body.chest], ["stomach", body.stomach]]) {
       const [x, y] = at(p);
       ctx.strokeStyle = "#5d6b7a"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.ellipse(x, y, canvas.width * 0.085, canvas.width * 0.04, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x, y, canvas.width * 0.12, canvas.width * 0.05, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = "#7f8b98"; ctx.fillText(name, x, y);
+      ctx.fillStyle = "#c3ccd6"; ctx.fillText(name, x, y);
     }
   }
   line(shoulderL, shoulderR, "#4a5663", 4);
