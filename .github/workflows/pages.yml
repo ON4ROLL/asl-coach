@@ -1,4 +1,5 @@
-# Publishes the web folder so the coach runs from a link with nothing to install.
+# Publishes the web folder so the coach runs from a link with nothing to install:
+# https://on4roll.github.io/asl-coach/
 name: Publish the app
 on:
   push:
