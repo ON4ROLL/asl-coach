@@ -66,7 +66,7 @@
       import { calibrate, MARKER_NAMES } from "./markers.js";
       import { loadModels, frameMeasure, neutralMeasure } from "./face_models.js";
       import { loadHandModel } from "./hand_model.js";
-      import { SIGNS, MARKERS_URL } from "./signs.js";
+      import { SIGNS, MARKERS_URL, NO_CLOSE_UP } from "./signs.js";
       import { SENTENCES } from "./sentences.js";
       import { analyseRound, feedback, FACE_DOES } from "./practice.js";
       import { play, handCloseUp } from "./replay.js";
@@ -118,8 +118,9 @@
             body.setAttribute("aria-label", `Moving stick figure signing ${gloss(id)}`);
             const hand = Object.assign(el("canvas"), { width: 220, height: 220 });
             hand.setAttribute("aria-label", `Close-up of the hand signing ${gloss(id)}`);
-            item.append(body, hand);
-            stopReplays.push(play(body, frames, demo.layout, demo.fps, [[hand, handCloseUp(frames, demo.layout)]]));
+            const close = !NO_CLOSE_UP.has(id);
+            item.append(body, ...(close ? [hand] : []));
+            stopReplays.push(play(body, frames, demo.layout, demo.fps, close ? [[hand, handCloseUp(frames, demo.layout)]] : []));
             shown++;
           }
           const text = el("div", null, "cue");
