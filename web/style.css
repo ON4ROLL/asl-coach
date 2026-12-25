@@ -49,9 +49,13 @@ body.practice .panel h3 { margin: 7px 0 2px; }
 body.practice p.sub { margin: 4px 0 0; font-size: 0.78rem; }
 body.practice button { margin-top: 7px; padding: 7px 10px; }
 body.practice select { padding: 6px 8px; }
-.practice-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 10px; margin-top: 8px; align-items: start; }
-.practice-grid .col { min-width: 0; }
-.practice-grid .stage { margin-bottom: 8px; max-height: calc(100vh - 290px); min-height: 200px; }
+.practice-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 10px; margin-top: 8px; align-items: start; }
+.practice-grid .col { min-width: 0; grid-row: 1; }
+/* Camera in the middle and widest; the task and sign guide on its left, your turn and the result on its right. */
+.practice-grid .col:nth-child(1) { grid-column: 2; }
+.practice-grid .col:nth-child(2) { grid-column: 1; }
+.practice-grid .col:nth-child(3) { grid-column: 3; }
+.practice-grid .stage { margin: 0 auto 8px; max-height: calc(100vh - 275px); min-height: 200px; }
 .practice-grid .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .practice-grid .card { margin-top: 7px; padding: 7px 10px; line-height: 1.35; }
 .practice-grid .check { display: flex; gap: 8px; align-items: center; margin: 7px 0 0; font-size: 0.8rem; }
@@ -68,6 +72,7 @@ body.practice select { padding: 6px 8px; }
 .practice-grid #results { max-height: calc(100vh - 300px); overflow-y: auto; }
 @media (max-width: 900px) {
   .practice-grid { grid-template-columns: 1fr; }
+  .practice-grid .col:nth-child(n) { grid-column: 1; grid-row: auto; }
   .practice-grid .stage, .practice-grid #results { max-height: none; }
 }
 [hidden] { display: none !important; }
