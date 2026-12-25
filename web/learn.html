@@ -80,6 +80,7 @@
             if (value) card.append(el("p", `${label}: ${value}`, "cue"));
           const link = Object.assign(el("a", "Watch the lesson on Lifeprint"), { href: sign.url, target: "_blank", rel: "noopener" });
           card.append(link);
+          if (sign.also) card.append(" · ", Object.assign(el("a", "Handspeak entry"), { href: sign.also, target: "_blank", rel: "noopener" }));
           cards.append(card);
         }
         document.getElementById("signs").append(el("h2", group, "group"), cards);

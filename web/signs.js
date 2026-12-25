@@ -6,12 +6,13 @@ const page = (letter, name) => `https://www.lifeprint.com/asl101/pages-signs/${l
 // `cue` is a short reminder of how the sign is made, put in our own words from
 // what that sign's Lifeprint page says in its text. A part is null where the
 // page shows it only in pictures or video; the coach then points to the lesson
-// instead of guessing.
+// instead of guessing. `also` links a Handspeak dictionary entry (Deaf-run) where
+// its written description filled a part the Lifeprint text left out.
 export const SIGNS = [
   { id: "who", gloss: "WHO", group: "Question words", url: page("w", "who"), cue: { hand: "L hand", where: "thumb tip on the chin", move: "bend and unbend the index finger twice" } },
   { id: "where", gloss: "WHERE", group: "Question words", url: page("w", "where"), cue: { hand: "index finger up (a 1 hand)", where: "in front of you", move: "wag it side to side from the wrist" } },
   { id: "why", gloss: "WHY", group: "Question words", url: page("w", "why"), cue: { hand: "ends as a Y hand, palm toward you", where: "starts at the forehead", move: "pull forward and down while changing to the Y" } },
-  { id: "yes", gloss: "YES", group: "Yes and no", url: page("y", "yes"), cue: { hand: "fist (S hand)", where: null, move: "nod the fist up and down at the wrist" } },
+  { id: "yes", gloss: "YES", group: "Yes and no", url: page("y", "yes"), cue: { hand: "fist (S hand)", where: null, move: "nod the fist down twice at the wrist" }, also: "https://www.handspeak.com/word/2443/" },
   { id: "no", gloss: "NO", group: "Yes and no", url: page("n", "no"), cue: { hand: null, where: null, move: "two quick moves is polite, one is firm" } },
   { id: "not", gloss: "NOT", group: "Yes and no", url: page("n", "not"), cue: { hand: "A hand with the thumb out", where: "thumb under the chin", move: "flick it forward a few inches" } },
   { id: "hesheit", gloss: "HE / SHE / IT", group: "People and things", url: page("h", "he"), cue: { hand: null, where: "toward the person or thing", move: "point at who or what you mean" } },
@@ -25,14 +26,14 @@ export const SIGNS = [
   { id: "home", gloss: "HOME", group: "People and things", url: page("h", "home"), cue: { hand: "fingertips and thumb together", where: "cheek, near the mouth", move: "touch, move toward the ear, touch again" } },
   { id: "like", gloss: "LIKE", group: "Actions", url: page("l", "like"), cue: { hand: "finger and thumb close into an 8 hand", where: "just out from the chest", move: "pull forward as they close" } },
   { id: "have", gloss: "HAVE", group: "Actions", url: page("h", "have"), cue: { hand: "both hands, bent", where: "upper chest", move: "bring them back to touch the chest" } },
-  { id: "go", gloss: "GO", group: "Actions", url: page("g", "go"), cue: { hand: "both index fingers", where: null, move: "throw them forward in a small arc, once" } },
+  { id: "go", gloss: "GO", group: "Actions", url: page("g", "go"), cue: { hand: "both index fingers", where: "in front of you, hands apart", move: "throw them forward in a small arc, once" }, also: "https://www.handspeak.com/word/918/" },
   { id: "see", gloss: "SEE", group: "Actions", url: page("s", "see"), cue: { hand: "V hand, palm toward you", where: null, move: null } },
   { id: "drink", gloss: "DRINK", group: "Actions", url: page("d", "drink"), cue: { hand: "C hand", where: "mouth", move: "a short arc to the mouth" } },
-  { id: "find", gloss: "FIND", group: "Actions", url: page("f", "find"), cue: { hand: "thumb and index finger touch", where: null, move: null } },
+  { id: "find", gloss: "FIND", group: "Actions", url: page("f", "find"), cue: { hand: "F hand (thumb and index finger touch), palm down", where: "in front of you", move: "lift it up a little" }, also: "https://www.handspeak.com/word/2746/" },
   { id: "hungry", gloss: "HUNGRY", group: "Feelings", url: page("h", "hungry"), cue: { hand: "C hand", where: "middle of the chest", move: "slide it down once" } },
   { id: "happy", gloss: "HAPPY", group: "Feelings", url: page("h", "happy"), cue: { hand: "flat hand, palm toward you", where: "chest", move: "circle forward, down, back and up, repeated" } },
   { id: "sick", gloss: "SICK", group: "Feelings", url: page("s", "sick"), cue: { hand: "both hands open, middle finger bent", where: "forehead and stomach", move: "bring both hands in to touch" } },
-  { id: "hello", gloss: "HELLO", group: "Greetings", url: page("h", "hello"), cue: { hand: null, where: null, move: "wave side to side" } },
+  { id: "hello", gloss: "HELLO", group: "Greetings", url: page("h", "hello"), cue: { hand: "flat hand, palm facing out", where: "side of the forehead", move: "move it away from the head" }, also: "https://www.handspeak.com/word/1015/" },
 ];
 
 export const MARKERS_URL = "https://www.lifeprint.com/asl101/pages-layout/nonmanualmarkers.htm";
