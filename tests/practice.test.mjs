@@ -131,3 +131,15 @@ test("tuning on a clips file never scores worse than the starting thresholds", (
   assert.equal(got.correct, 5);
   assert.ok(got.rules.browUp < RULES.browUp);
 });
+
+import { torso } from "../web/replay.js";
+test("the estimated torso sits below the shoulders, chest above stomach above hips", () => {
+  const body = torso([400, 300], [600, 300]);
+  assert.deepEqual(body.chest, [500, 360]);
+  assert.ok(body.chest[1] < body.stomach[1] && body.stomach[1] < body.hipL[1]);
+  assert.ok(body.hipL[0] > 400 && body.hipR[0] < 600 && body.hipL[0] < body.hipR[0]);
+  // Same result whichever shoulder comes first, and tilted shoulders tilt the torso.
+  assert.deepEqual(torso([600, 300], [400, 300]).stomach, body.stomach);
+  assert.ok(torso([400, 280], [600, 320]).stomach[0] < 500);
+  assert.equal(torso(null, [1, 1]), null);
+});
