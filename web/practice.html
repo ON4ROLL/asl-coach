@@ -103,6 +103,9 @@
 
       // Replays are optional: without the file each sign still links to its lesson.
       const demo = await fetch("demo_clips.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      // Optional: replays with both hands tracked for two-handed signs. Delete the file to go back.
+      const twoHands = demo && await fetch("demo_clips_two_hands.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (twoHands?.signs) Object.assign(demo.signs, twoHands.signs);
       let stopReplays = [];
       function showHowTo(task) {
         stopReplays.forEach((stop) => stop());

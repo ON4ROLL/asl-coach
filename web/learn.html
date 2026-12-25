@@ -58,6 +58,9 @@
 
       // Replays are optional: the page works with links alone if the file is missing.
       const demo = await fetch("demo_clips.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      // Optional: replays with both hands tracked for two-handed signs. Delete the file to go back.
+      const twoHands = demo && await fetch("demo_clips_two_hands.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (twoHands?.signs) Object.assign(demo.signs, twoHands.signs);
       const groups = [...new Set(SIGNS.map((s) => s.group))];
       let shown = 0;
       for (const group of groups) {

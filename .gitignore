@@ -7,3 +7,4 @@ node_modules/
 clips_*.json
 .DS_Store
 web/demo_clips.json
+web/demo_clips_two_hands.json
