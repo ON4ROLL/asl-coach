@@ -3,32 +3,36 @@
 // ASL teacher. We link to them and do not copy their pictures or videos.
 const page = (letter, name) => `https://www.lifeprint.com/asl101/pages-signs/${letter}/${name}.htm`;
 
+// `cue` is a short reminder of how the sign is made, put in our own words from
+// what that sign's Lifeprint page says in its text. A part is null where the
+// page shows it only in pictures or video; the coach then points to the lesson
+// instead of guessing.
 export const SIGNS = [
-  { id: "who", gloss: "WHO", group: "Question words", url: page("w", "who") },
-  { id: "where", gloss: "WHERE", group: "Question words", url: page("w", "where") },
-  { id: "why", gloss: "WHY", group: "Question words", url: page("w", "why") },
-  { id: "yes", gloss: "YES", group: "Yes and no", url: page("y", "yes") },
-  { id: "no", gloss: "NO", group: "Yes and no", url: page("n", "no") },
-  { id: "not", gloss: "NOT", group: "Yes and no", url: page("n", "not") },
-  { id: "hesheit", gloss: "HE / SHE / IT", group: "People and things", url: page("h", "he") },
-  { id: "minemy", gloss: "MY / MINE", group: "People and things", url: page("m", "my") },
-  { id: "that", gloss: "THAT", group: "People and things", url: page("t", "that") },
-  { id: "mom", gloss: "MOM", group: "People and things", url: page("m", "mom") },
-  { id: "dad", gloss: "DAD", group: "People and things", url: page("d", "dad") },
-  { id: "dog", gloss: "DOG", group: "People and things", url: page("d", "dog") },
-  { id: "book", gloss: "BOOK", group: "People and things", url: page("b", "book") },
-  { id: "water", gloss: "WATER", group: "People and things", url: page("w", "water") },
-  { id: "home", gloss: "HOME", group: "People and things", url: page("h", "home") },
-  { id: "like", gloss: "LIKE", group: "Actions", url: page("l", "like") },
-  { id: "have", gloss: "HAVE", group: "Actions", url: page("h", "have") },
-  { id: "go", gloss: "GO", group: "Actions", url: page("g", "go") },
-  { id: "see", gloss: "SEE", group: "Actions", url: page("s", "see") },
-  { id: "drink", gloss: "DRINK", group: "Actions", url: page("d", "drink") },
-  { id: "find", gloss: "FIND", group: "Actions", url: page("f", "find") },
-  { id: "hungry", gloss: "HUNGRY", group: "Feelings", url: page("h", "hungry") },
-  { id: "happy", gloss: "HAPPY", group: "Feelings", url: page("h", "happy") },
-  { id: "sick", gloss: "SICK", group: "Feelings", url: page("s", "sick") },
-  { id: "hello", gloss: "HELLO", group: "Greetings", url: page("h", "hello") },
+  { id: "who", gloss: "WHO", group: "Question words", url: page("w", "who"), cue: { hand: "L hand", where: "thumb tip on the chin", move: "bend and unbend the index finger twice" } },
+  { id: "where", gloss: "WHERE", group: "Question words", url: page("w", "where"), cue: { hand: "index finger up (a 1 hand)", where: "in front of you", move: "wag it side to side from the wrist" } },
+  { id: "why", gloss: "WHY", group: "Question words", url: page("w", "why"), cue: { hand: "ends as a Y hand, palm toward you", where: "starts at the forehead", move: "pull forward and down while changing to the Y" } },
+  { id: "yes", gloss: "YES", group: "Yes and no", url: page("y", "yes"), cue: { hand: "fist (S hand)", where: null, move: "nod the fist up and down at the wrist" } },
+  { id: "no", gloss: "NO", group: "Yes and no", url: page("n", "no"), cue: { hand: null, where: null, move: "two quick moves is polite, one is firm" } },
+  { id: "not", gloss: "NOT", group: "Yes and no", url: page("n", "not"), cue: { hand: "A hand with the thumb out", where: "thumb under the chin", move: "flick it forward a few inches" } },
+  { id: "hesheit", gloss: "HE / SHE / IT", group: "People and things", url: page("h", "he"), cue: { hand: null, where: "toward the person or thing", move: "point at who or what you mean" } },
+  { id: "minemy", gloss: "MY / MINE", group: "People and things", url: page("m", "my"), cue: { hand: "flat hand", where: "chest", move: "rest it on the chest (pat twice for MINE)" } },
+  { id: "that", gloss: "THAT", group: "People and things", url: page("t", "that"), cue: { hand: "Y hand, palm down", where: "onto the flat palm of your other hand", move: "one move down" } },
+  { id: "mom", gloss: "MOM", group: "People and things", url: page("m", "mom"), cue: { hand: "open 5 hand", where: "thumb tip on the chin", move: "touch, or tap twice" } },
+  { id: "dad", gloss: "DAD", group: "People and things", url: page("d", "dad"), cue: { hand: "open 5 hand", where: "thumb tip on the forehead", move: "tap lightly" } },
+  { id: "dog", gloss: "DOG", group: "People and things", url: page("d", "dog"), cue: { hand: "middle finger on the thumb, index finger out", where: null, move: "snap the middle finger off the thumb, twice" } },
+  { id: "book", gloss: "BOOK", group: "People and things", url: page("b", "book"), cue: { hand: "two flat hands", where: null, move: "open them, twice" } },
+  { id: "water", gloss: "WATER", group: "People and things", url: page("w", "water"), cue: { hand: "W hand", where: "mouth", move: "tap the index finger on the mouth twice" } },
+  { id: "home", gloss: "HOME", group: "People and things", url: page("h", "home"), cue: { hand: "fingertips and thumb together", where: "cheek, near the mouth", move: "touch, move toward the ear, touch again" } },
+  { id: "like", gloss: "LIKE", group: "Actions", url: page("l", "like"), cue: { hand: "finger and thumb close into an 8 hand", where: "just out from the chest", move: "pull forward as they close" } },
+  { id: "have", gloss: "HAVE", group: "Actions", url: page("h", "have"), cue: { hand: "bent hands", where: "upper chest", move: "bring them back to touch the chest" } },
+  { id: "go", gloss: "GO", group: "Actions", url: page("g", "go"), cue: { hand: "index fingers", where: null, move: "throw them forward in a small arc, once" } },
+  { id: "see", gloss: "SEE", group: "Actions", url: page("s", "see"), cue: { hand: "V hand, palm toward you", where: null, move: null } },
+  { id: "drink", gloss: "DRINK", group: "Actions", url: page("d", "drink"), cue: { hand: "C hand", where: "mouth", move: "a short arc to the mouth" } },
+  { id: "find", gloss: "FIND", group: "Actions", url: page("f", "find"), cue: { hand: "thumb and index finger touch", where: null, move: null } },
+  { id: "hungry", gloss: "HUNGRY", group: "Feelings", url: page("h", "hungry"), cue: { hand: "C hand", where: "middle of the chest", move: "slide it down once" } },
+  { id: "happy", gloss: "HAPPY", group: "Feelings", url: page("h", "happy"), cue: { hand: "flat hand, palm toward you", where: "chest", move: "circle forward, down, back and up, repeated" } },
+  { id: "sick", gloss: "SICK", group: "Feelings", url: page("s", "sick"), cue: { hand: "5 hands with the middle finger bent", where: "forehead and stomach", move: "bring both hands in to touch" } },
+  { id: "hello", gloss: "HELLO", group: "Greetings", url: page("h", "hello"), cue: { hand: null, where: null, move: "wave side to side" } },
 ];
 
 export const MARKERS_URL = "https://www.lifeprint.com/asl101/pages-layout/nonmanualmarkers.htm";

@@ -78,12 +78,12 @@ export function drawFigure(canvas, frame, layout, box) {
     for (const p of [shoulderL, shoulderR, body.hipR, body.hipL]) ctx.lineTo(...at(p));
     ctx.closePath(); ctx.fill();
     line(shoulderL, body.hipL, "#4a5663", 2); line(shoulderR, body.hipR, "#4a5663", 2); line(body.hipL, body.hipR, "#4a5663", 2);
-    ctx.font = `${Math.max(11, Math.round(canvas.width / 17))}px system-ui, sans-serif`;
+    ctx.font = `${Math.max(11, Math.round(canvas.width / 11))}px system-ui, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (const [name, p] of [["chest", body.chest], ["stomach", body.stomach]]) {
       const [x, y] = at(p);
       ctx.strokeStyle = "#5d6b7a"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.ellipse(x, y, canvas.width * 0.12, canvas.width * 0.05, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(x, y, canvas.width * 0.19, canvas.width * 0.075, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = "#c3ccd6"; ctx.fillText(name, x, y);
     }
@@ -107,8 +107,45 @@ export function drawFigure(canvas, frame, layout, box) {
   }
 }
 
+// A close-up of the hands alone, so the handshape is easy to read. Returns a
+// draw(canvas, frame) function that keeps the hands centred at a steady size.
+export function handCloseUp(frames, layout) {
+  const hands = (frame) => { const g = unpack(frame, layout); return [g.left, g.right]; };
+  const box = (points) => {
+    const p = points.filter(Boolean);
+    if (!p.length) return null;
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  // One scale for the whole clip, from the largest the hands ever get.
+  let extent = 1;
+  for (const f of frames) {
+    const b = box(hands(f).flat());
+    if (b) extent = Math.max(extent, b.x1 - b.x0, b.y1 - b.y0);
+  }
+  return (canvas, frame) => {
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const [left, right] = hands(frame);
+    const b = box([...left, ...right]);
+    if (!b) return;
+    const scale = (canvas.width - 24) / extent;
+    const at = (p) => [canvas.width / 2 + (p[0] - (b.x0 + b.x1) / 2) * scale, canvas.height / 2 + (p[1] - (b.y0 + b.y1) / 2) * scale];
+    for (const [hand, color] of [[left, "#3ddc97"], [right, "#ffd23f"]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = Math.max(3, canvas.width / 50); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (const [i, j] of HAND_LINES) {
+        if (!hand[i] || !hand[j]) continue;
+        ctx.beginPath(); ctx.moveTo(...at(hand[i])); ctx.lineTo(...at(hand[j])); ctx.stroke();
+      }
+      ctx.fillStyle = "#ffffff";
+      for (const p of hand) { if (!p) continue; ctx.beginPath(); ctx.arc(...at(p), Math.max(2, canvas.width / 70), 0, Math.PI * 2); ctx.fill(); }
+    }
+  };
+}
+
 // Loops a clip on a canvas, with a short pause before each repeat. Returns stop().
-export function play(canvas, frames, layout, fps = 12) {
+// `views` adds more canvases that follow the same clock: [[canvas, draw(canvas, frame)], …].
+export function play(canvas, frames, layout, fps = 12, views = []) {
   const box = bounds(frames);
   // Make room for the estimated torso, which reaches below the recorded points.
   for (const f of frames) {
@@ -122,7 +159,9 @@ export function play(canvas, frames, layout, fps = 12) {
   const pause = Math.round(fps * 0.7);
   let i = 0;
   const tick = () => {
-    drawFigure(canvas, frames[Math.min(i, frames.length - 1)], layout, box);
+    const frame = frames[Math.min(i, frames.length - 1)];
+    drawFigure(canvas, frame, layout, box);
+    for (const [other, draw] of views) draw(other, frame);
     i = (i + 1) % (frames.length + pause);
   };
   tick();
