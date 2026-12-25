@@ -74,6 +74,19 @@ signers (6,263 clips). Its weakest signs on the test signers are HE/SHE/IT
 single-sign clips from the dataset, not on a learner signing whole sentences at
 a webcam.
 
+### What each ingredient adds
+
+![Bar chart of hand model accuracy with one ingredient removed at a time](docs/ablation.svg)
+
+Each bar is the width 192 model trained again with one ingredient taken away
+(`--without shape`, `location`, `motion` or `augment`) and scored on the same
+four test signers. Hand shape matters most: without it accuracy falls from 84%
+to 33%. Movement adds about 9 points and hand location about 3. Augmentation
+shows no benefit on this test (86.7% without it, 84.3% with it). Two runs of
+the full model scored 84.3% and 86.5%, so gaps of around 2 points are noise;
+it stays in because it is meant to help with imperfect webcam windows, which
+this test does not measure.
+
 To check the pipeline without the real data:
 
 ```
