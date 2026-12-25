@@ -131,8 +131,6 @@ export function drawFrame(canvas, video, frame) {
     line(FaceLandmarker.FACE_LANDMARKS_LIPS, "#e0e0e0");
     line(FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, "#e0e0e0");
     line(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, "#e0e0e0");
-    line(FaceLandmarker.FACE_LANDMARKS_LEFT_EYEBROW, "#ffd23f", 3);
-    line(FaceLandmarker.FACE_LANDMARKS_RIGHT_EYEBROW, "#ffd23f", 3);
   }
   if (frame.face) {
     // The three dots the brow measure uses on each brow: outer end, middle, inner end.
