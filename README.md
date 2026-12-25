@@ -136,6 +136,14 @@ signs it, and the coach reports:
 - **Timing.** A timeline of the signs against brows raised, brows furrowed and
   head shake.
 
+Next to the camera, "How to sign it" shows each sign of the task: a replay of
+one real recording with the chest and stomach marked (estimated from the
+shoulders, since the data has no hips), a close-up of the hand so the handshape
+is easy to read, and a short note on handshape, place and movement. The notes
+are our own wording of what that sign's Lifeprint page says in its text. Where
+the page shows something only in pictures, the note leaves it out and points
+to the lesson instead of guessing.
+
 Sentences come only from Lifeprint pages and carry their source link. The pages
 found so far give questions only, so statements and negation are practised as a
 drill: one sign with a chosen face marker, clearly labelled as a drill and not

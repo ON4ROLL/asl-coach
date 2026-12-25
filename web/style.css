@@ -56,13 +56,24 @@ body.practice select { padding: 6px 8px; }
 .practice-grid .card { margin-top: 7px; padding: 7px 10px; line-height: 1.35; }
 .practice-grid .check { display: flex; gap: 8px; align-items: center; margin: 7px 0 0; font-size: 0.8rem; }
 .practice-grid .check input { width: auto; }
-.practice-grid .howto { grid-template-columns: repeat(auto-fit, minmax(90px, 150px)); gap: 8px; }
-.practice-grid .howto-sign canvas { max-height: calc(100vh - 470px); min-height: 90px; }
+.practice-grid .howto { grid-template-columns: 1fr; gap: 8px; }
+.practice-grid .howto-sign { flex-direction: row; align-items: flex-start; gap: 8px; }
+.practice-grid .howto-sign canvas { width: 104px; flex: none; }
+.practice-grid .cue { font-size: 0.78rem; line-height: 1.3; min-width: 0; }
+.practice-grid .cue b { font-size: 0.9rem; }
+.practice-grid .cue span { color: #9aa4ae; }
+.practice-grid .cue a { display: block; margin-top: 2px; }
 .practice-grid .checks { line-height: 1.35; }
 .practice-grid .verdict { font-size: 1rem; }
 .practice-grid #results { max-height: calc(100vh - 300px); overflow-y: auto; }
 @media (max-width: 900px) {
   .practice-grid { grid-template-columns: 1fr; }
-  .practice-grid .stage, .practice-grid #results, .practice-grid .howto-sign canvas { max-height: none; }
+  .practice-grid .stage, .practice-grid #results { max-height: none; }
 }
 [hidden] { display: none !important; }
+@media (max-height: 640px) and (min-width: 901px) {
+  .practice-grid #howtoNote { display: none; }
+  .practice-grid .howto-sign canvas { width: 92px; }
+  .practice-grid .cue { line-height: 1.2; }
+}
+.card p.cue { margin: 2px 0; font-size: 0.82rem; color: #c3ccd6; }

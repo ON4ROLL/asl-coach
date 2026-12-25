@@ -143,3 +143,12 @@ test("the estimated torso sits below the shoulders, chest above stomach above hi
   assert.ok(torso([400, 280], [600, 320]).stomach[0] < 500);
   assert.equal(torso(null, [1, 1]), null);
 });
+
+test("every sign has a cue, and a missing part is null, never an empty guess", () => {
+  for (const s of SIGNS) {
+    assert.deepEqual(Object.keys(s.cue), ["hand", "where", "move"], s.id);
+    assert.ok(Object.values(s.cue).some(Boolean), `${s.id} says something`);
+    for (const v of Object.values(s.cue)) assert.ok(v === null || (typeof v === "string" && v.length > 2 && v.length < 60));
+  }
+  assert.equal(SIGNS.find((s) => s.id === "hungry").cue.hand, "C hand");
+});

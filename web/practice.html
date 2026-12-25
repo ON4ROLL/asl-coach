@@ -69,7 +69,7 @@
       import { SIGNS, MARKERS_URL } from "./signs.js";
       import { SENTENCES } from "./sentences.js";
       import { analyseRound, feedback, FACE_DOES } from "./practice.js";
-      import { play } from "./replay.js";
+      import { play, handCloseUp } from "./replay.js";
 
       const $ = (id) => document.getElementById(id);
       const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -112,21 +112,29 @@
         let shown = 0;
         for (const id of [...new Set(task.signs)]) {
           const item = el("div", null, "howto-sign");
-          item.append(el("b", gloss(id)));
           const frames = demo?.signs?.[id];
           if (frames) {
-            const canvas = Object.assign(el("canvas"), { width: 240, height: 240 });
-            canvas.setAttribute("aria-label", `Moving stick figure signing ${gloss(id)}`);
-            item.append(canvas);
-            stopReplays.push(play(canvas, frames, demo.layout, demo.fps));
+            const body = Object.assign(el("canvas"), { width: 220, height: 220 });
+            body.setAttribute("aria-label", `Moving stick figure signing ${gloss(id)}`);
+            const hand = Object.assign(el("canvas"), { width: 220, height: 220 });
+            hand.setAttribute("aria-label", `Close-up of the hand signing ${gloss(id)}`);
+            item.append(body, hand);
+            stopReplays.push(play(body, frames, demo.layout, demo.fps, [[hand, handCloseUp(frames, demo.layout)]]));
             shown++;
           }
-          item.append(Object.assign(el("a", frames ? "Full lesson on Lifeprint" : `Watch how to sign ${gloss(id)} on Lifeprint`), { href: sign(id).url, target: "_blank", rel: "noopener" }));
+          const text = el("div", null, "cue");
+          text.append(el("b", gloss(id)));
+          const cue = sign(id).cue;
+          for (const [label, value] of [["Hand", cue.hand], ["Where", cue.where], ["Move", cue.move]])
+            if (value) { const line = el("div"); line.append(el("span", `${label}: `), value); text.append(line); }
+          const partial = !(cue.hand && cue.where && cue.move);
+          text.append(Object.assign(el("a", partial ? "The lesson shows the rest" : "Lifeprint lesson"), { href: sign(id).url, target: "_blank", rel: "noopener" }));
+          item.append(text);
           box.append(item);
         }
         $("howtoNote").textContent = shown
-          ? "One real recording as a rough guide. Green is the left hand, yellow the right. Chest and stomach are estimated."
-          : task.signs.length ? "Each link opens the lesson in a new tab." : "";
+          ? "Left: one real recording, chest and stomach estimated. Right: the hand close up. Notes are from the Lifeprint lesson."
+          : task.signs.length ? "Notes are from the Lifeprint lesson for each sign." : "";
         window.__howto = { signs: task.signs.length, replays: shown }; // for tests
       }
 

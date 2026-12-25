@@ -73,6 +73,8 @@
             play(canvas, frames, demo.layout, demo.fps);
             shown++;
           }
+          for (const [label, value] of [["Hand", sign.cue.hand], ["Where", sign.cue.where], ["Move", sign.cue.move]])
+            if (value) card.append(el("p", `${label}: ${value}`, "cue"));
           const link = Object.assign(el("a", "Watch the lesson on Lifeprint"), { href: sign.url, target: "_blank", rel: "noopener" });
           card.append(link);
           cards.append(card);
