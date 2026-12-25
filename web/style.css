@@ -37,3 +37,32 @@ button:disabled { opacity: 0.5; cursor: default; }
 .howto-sign { display: flex; flex-direction: column; gap: 4px; }
 .howto-sign canvas { width: 100%; aspect-ratio: 1; background: #101418; border-radius: 8px; }
 .howto-sign a { color: #3ddc97; font-size: 0.8rem; }
+
+/* Practice page: three columns that fit one laptop screen without scrolling. */
+body.practice main { max-width: 1480px; padding: 8px 14px; }
+body.practice h1 { margin-bottom: 2px; }
+body.practice h1 small { font-size: 0.8rem; font-weight: 400; color: #9aa4ae; margin-left: 8px; }
+body.practice .panel { padding: 9px 12px; font-size: 0.85rem; }
+body.practice .panel + .panel { margin-top: 8px; }
+body.practice .panel h2 { margin-bottom: 5px; }
+body.practice .panel h3 { margin: 7px 0 2px; }
+body.practice p.sub { margin: 4px 0 0; font-size: 0.78rem; }
+body.practice button { margin-top: 7px; padding: 7px 10px; }
+body.practice select { padding: 6px 8px; }
+.practice-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 10px; margin-top: 8px; align-items: start; }
+.practice-grid .col { min-width: 0; }
+.practice-grid .stage { margin-bottom: 8px; max-height: calc(100vh - 290px); min-height: 200px; }
+.practice-grid .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.practice-grid .card { margin-top: 7px; padding: 7px 10px; line-height: 1.35; }
+.practice-grid .check { display: flex; gap: 8px; align-items: center; margin: 7px 0 0; font-size: 0.8rem; }
+.practice-grid .check input { width: auto; }
+.practice-grid .howto { grid-template-columns: repeat(auto-fit, minmax(90px, 150px)); gap: 8px; }
+.practice-grid .howto-sign canvas { max-height: calc(100vh - 470px); min-height: 90px; }
+.practice-grid .checks { line-height: 1.35; }
+.practice-grid .verdict { font-size: 1rem; }
+.practice-grid #results { max-height: calc(100vh - 300px); overflow-y: auto; }
+@media (max-width: 900px) {
+  .practice-grid { grid-template-columns: 1fr; }
+  .practice-grid .stage, .practice-grid #results, .practice-grid .howto-sign canvas { max-height: none; }
+}
+[hidden] { display: none !important; }

@@ -6,19 +6,49 @@
     <title>ASL coach: practice</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body class="practice">
     <main>
-      <h1>ASL coach: practice</h1>
-      <p class="sub">Sign the sentence. The coach checks your hands and your face, in your browser. No video leaves this device.</p>
+      <h1>ASL coach: practice <small>Hands and face are checked in your browser. No video leaves this device.</small></h1>
       <nav><a href="index.html">Live view</a><a href="practice.html">Practice</a><a href="learn.html">Learn the signs</a><a href="record.html">Recording tool</a><a href="evaluate.html">Score test clips</a></nav>
-      <div class="layout" style="margin-top: 12px">
-        <div>
+      <div class="practice-grid">
+        <div class="col">
           <div class="stage">
             <video id="video" playsinline muted></video>
             <canvas id="overlay"></canvas>
             <span class="badge" id="status">Loading models…</span>
           </div>
-          <div class="panel" id="results" hidden style="margin-top: 12px">
+          <div class="panel">
+            <h2>Timing</h2>
+            <canvas id="timeline" width="900" height="150" style="width: 100%; display: block"></canvas>
+            <p class="sub" id="timelineNote">After a round, this shows your signs against what your face did.</p>
+          </div>
+        </div>
+        <div class="col">
+          <div class="panel">
+            <h2>What to practise</h2>
+            <select id="task" aria-label="Sentence or drill"></select>
+            <div id="drill" class="pair" hidden>
+              <select id="drillSign" aria-label="Sign"></select>
+              <select id="drillMarker" aria-label="Face"></select>
+            </div>
+            <div class="card" id="card"></div>
+          </div>
+          <div class="panel">
+            <h2>How to sign it</h2>
+            <div id="howto" class="howto"></div>
+            <p class="sub" id="howtoNote"></p>
+          </div>
+        </div>
+        <div class="col">
+          <div class="panel">
+            <h2>Your turn</h2>
+            <div class="row"><span id="prompt">Loading…</span></div>
+            <button id="neutral" hidden>Set my neutral face (2 seconds)</button>
+            <button id="start" disabled>Start</button>
+            <label class="check"><input type="checkbox" id="swap" /> Signs read wrong? Swap left and right hand</label>
+            <p class="sub" id="modelNote"></p>
+          </div>
+          <div class="panel" id="results" hidden>
             <h2>Result</h2>
             <div class="verdict" id="verdict"></div>
             <h3>Hands</h3>
@@ -27,38 +57,6 @@
             <ul class="checks" id="faceLines"></ul>
             <h3>What you actually said</h3>
             <div id="mirror"></div>
-            <h3>Timing</h3>
-            <canvas id="timeline" width="900" height="170" style="width: 100%"></canvas>
-            <p class="sub" id="timelineNote" style="margin-top: 6px"></p>
-          </div>
-        </div>
-        <div>
-          <div class="panel">
-            <h2>What to practise</h2>
-            <label for="task">Sentence or drill</label>
-            <select id="task"></select>
-            <div id="drill" hidden>
-              <label for="drillSign">Sign</label>
-              <select id="drillSign"></select>
-              <label for="drillMarker">Face</label>
-              <select id="drillMarker"></select>
-            </div>
-            <div class="card" id="card"></div>
-          </div>
-          <div class="panel">
-            <h2>How to sign it</h2>
-            <div id="howto" class="howto"></div>
-            <p class="sub" id="howtoNote" style="margin-top: 8px"></p>
-          </div>
-          <div class="panel">
-            <h2>Your turn</h2>
-            <div class="row"><span id="prompt">Loading…</span></div>
-            <button id="neutral" hidden>Set my neutral face (2 seconds)</button>
-            <button id="start" disabled>Start</button>
-            <label style="display: flex; gap: 8px; align-items: center; margin-top: 10px">
-              <input type="checkbox" id="swap" style="width: auto" /> Signs are read wrong? Swap left and right hand
-            </label>
-            <p class="sub" id="modelNote" style="margin-top: 8px"></p>
           </div>
         </div>
       </div>
@@ -127,7 +125,7 @@
           box.append(item);
         }
         $("howtoNote").textContent = shown
-          ? "The figure replays one real recording as a rough guide (green is the signer's left hand, yellow the right). The Lifeprint lesson is the reference."
+          ? "One real recording as a rough guide. Green is the left hand, yellow the right. Chest and stomach are estimated."
           : task.signs.length ? "Each link opens the lesson in a new tab." : "";
         window.__howto = { signs: task.signs.length, replays: shown }; // for tests
       }
@@ -142,11 +140,11 @@
         card.append(line);
         if (task.english) card.append(el("div", task.english, "english"));
         card.append(el("div", `Face: ${FACE_DOES[task.marker]} (${MARKER_NAMES[task.marker].toLowerCase()})`));
-        if (task.words.some((w) => !w.sign)) card.append(el("div", "Grey signs are part of the sentence but the coach cannot check them yet.", "sub"));
+        if (task.words.some((w) => !w.sign)) card.append(el("div", "Grey signs are not checked yet.", "sub"));
         const links = el("div", null, "sub");
         const link = (text, href) => { const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
         if (task.drill) links.append("A drill, not a sentence. Lessons: ", link(gloss(task.signs[0]), sign(task.signs[0]).url), ", ", link("face markers", MARKERS_URL));
-        else links.append("Source: ", link("Lifeprint", task.source), ". Not yet reviewed by a signer. ", link("Face markers", MARKERS_URL));
+        else links.append("Source: ", link("Lifeprint", task.source), ", not yet reviewed by a signer. ", link("Face markers", MARKERS_URL));
         card.append(links);
         showHowTo(task);
       }
@@ -170,8 +168,8 @@
         $("start").disabled = !current;
         $("start").textContent = "Start";
         $("prompt").textContent = current
-          ? "Press Start, wait for the countdown, sign the sentence, then press Done."
-          : "First the coach needs to see your relaxed face. For a better fit, calibrate on the Live view page.";
+          ? "Press Start (or space), sign after the countdown, then press Done."
+          : "First the coach needs to see your relaxed face.";
       }
 
       function finish() {
@@ -201,7 +199,7 @@
       function drawTimeline(result) {
         const canvas = $("timeline");
         const ctx = canvas.getContext("2d");
-        const W = canvas.width, H = canvas.height, left = 130, rowH = 30;
+        const W = canvas.width, H = canvas.height, left = 140, rowH = 26;
         ctx.clearRect(0, 0, W, H);
         const states = result.track.states;
         if (!states.length) return;
@@ -213,10 +211,10 @@
           ["Brows furrowed", result.track.furrowed, "#ff8c42"],
           ["Head shake", result.track.shakes, "#6ab7ff"],
         ];
-        ctx.font = "14px system-ui, sans-serif";
+        ctx.font = "17px system-ui, sans-serif";
         ctx.textBaseline = "middle";
         rows.forEach(([name, spans, color], r) => {
-          const y = 8 + r * (rowH + 6);
+          const y = 4 + r * (rowH + 5);
           ctx.fillStyle = "#9aa4ae";
           ctx.fillText(name, 4, y + rowH / 2);
           ctx.fillStyle = "#2a323c";
@@ -231,7 +229,7 @@
         const seconds = (t1 - t0) / 1000;
         for (let s = 0; s <= seconds; s++) ctx.fillText(`${s}s`, x(t0 + s * 1000) - 6, H - 10);
         $("timelineNote").textContent = result.signs
-          ? "Green boxes are signs the coach found, red ones are signs it was not sure about. The rows below show what your face did at the same moments."
+          ? "Green: signs found. Red: signs it was not sure about. Below: what your face did at the same moments."
           : "What your face did during the recording.";
       }
 
@@ -248,6 +246,7 @@
           modeStart = performance.now();
           frames = [];
           $("results").hidden = true;
+          $("timeline").getContext("2d").clearRect(0, 0, 900, 150);
           $("start").disabled = true;
         };
         runLoop(trackers, $("video"), (frame) => {
