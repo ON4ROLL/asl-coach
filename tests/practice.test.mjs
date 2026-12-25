@@ -152,3 +152,16 @@ test("every sign has a cue, and a missing part is null, never an empty guess", (
   }
   assert.equal(SIGNS.find((s) => s.id === "hungry").cue.hand, "C hand");
 });
+
+test("a handshape drawing is shown only where the note names that handshape and the file exists", async () => {
+  const { shapePicture } = await import("../web/signs.js");
+  const { existsSync } = await import("node:fs");
+  for (const s of SIGNS) {
+    const p = shapePicture(s);
+    if (!p) continue;
+    assert.ok(existsSync(new URL(`../web/${p.src}`, import.meta.url)), p.src);
+    assert.ok(s.cue.hand, s.id);
+  }
+  assert.equal(shapePicture(SIGNS.find((s) => s.id === "hungry")).name, "C hand");
+  assert.equal(shapePicture(SIGNS.find((s) => s.id === "mom")), null);
+});

@@ -41,7 +41,7 @@
       <p class="sub" id="replayNote" style="margin-top: 18px"></p>
     </main>
     <script type="module">
-      import { SIGNS, FACE_MARKERS, MARKERS_URL } from "./signs.js";
+      import { SIGNS, FACE_MARKERS, MARKERS_URL, shapePicture } from "./signs.js";
       import { play } from "./replay.js";
       const el = (tag, text, cls) => {
         const node = document.createElement(tag);
@@ -75,6 +75,12 @@
             card.append(canvas);
             play(canvas, frames, demo.layout, demo.fps);
             shown++;
+          }
+          const picture = shapePicture(sign);
+          if (picture) {
+            const fig = el("figure", null, "shape");
+            fig.append(Object.assign(el("img"), { src: picture.src, alt: `Drawing of the ${picture.name}`, width: 104, height: 104 }), el("figcaption", picture.name));
+            card.append(fig);
           }
           for (const [label, value] of [["Hand", sign.cue.hand], ["Where", sign.cue.where], ["Move", sign.cue.move]])
             if (value) card.append(el("p", `${label}: ${value}`, "cue"));

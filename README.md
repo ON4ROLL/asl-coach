@@ -139,7 +139,10 @@ signs it, and the coach reports:
 Next to the camera, "How to sign it" shows each sign of the task: a replay of
 one real recording with the chest and stomach marked (estimated from the
 shoulders, since the data has no hips), a close-up of the hand so the handshape
-is easy to read, and a short note on handshape, place and movement. The notes
+is easy to read, and a short note on handshape, place and movement. Where the
+lesson names a fingerspelling handshape (C, L, Y, S, W, F, V, flat hand), a
+drawing of it is shown too: public domain drawings by wpclipart.com from
+Wikimedia Commons, kept in `web/handshapes/`. The notes
 are our own wording of what that sign's Lifeprint page says in its text. Where
 the page shows something only in pictures, the note leaves it out and points
 to the lesson instead of guessing.
