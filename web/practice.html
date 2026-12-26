@@ -80,8 +80,9 @@
 
       const faceModels = await loadModels().catch(() => null);
       const handModel = await loadHandModel().catch(() => null);
+      // Training runs differ by about two points (84.3% to 86.5%), so the figure is shown to the nearest 5.
       $("modelNote").textContent = handModel
-        ? `Hand model: ${handModel.signs.length} signs` + (handModel.metrics.test_signer_accuracy ? `, ${Math.round(handModel.metrics.test_signer_accuracy * 100)}% right on signers it never saw.` : ".")
+        ? `Hand model: ${handModel.signs.length} signs` + (handModel.metrics.test_signer_accuracy ? `, about ${Math.round(handModel.metrics.test_signer_accuracy * 20) * 5}% right on signers it never saw.` : ".")
         : "The hand model file is not here yet, so only your face is checked.";
 
       // Sentences first, then the drill.
