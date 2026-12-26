@@ -165,3 +165,11 @@ test("a handshape drawing is shown only where the note names that handshape and 
   assert.equal(shapePicture(SIGNS.find((s) => s.id === "hungry")).name, "C hand");
   assert.equal(shapePicture(SIGNS.find((s) => s.id === "mom")), null);
 });
+
+test("the whole stretch with a hand is scored as one window too", async () => {
+  const { scoreWindows } = await import("../web/align.js");
+  const points = Array.from({ length: 21 }, (_, i) => [0.5 + i * 0.002, 0.5 + i * 0.001]);
+  const frames = Array.from({ length: 30 }, (_, i) => ({ t: i * 100, hands: i >= 5 && i <= 20 ? [{ side: "right", points }] : [], face: { 1: [0.5, 0.3], 33: [0.45, 0.28], 263: [0.55, 0.28] } }));
+  const windows = scoreWindows(frames, () => ({ scores: [1] }));
+  assert.ok(windows.some((w) => w.start === 500 && w.end === 2000));
+});

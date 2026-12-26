@@ -40,3 +40,17 @@ test("MediaPipe's mirrored hand labels are turned into the signer's own side", (
   assert.equal(asModelFrame(frame).hands[0].side, "right");
   assert.equal(asModelFrame(frame, true).hands[0].side, "left");
 });
+
+test("a wide webcam picture is stretched back to the tall picture the model learned from", async () => {
+  const { TRAIN_ASPECT } = await import("../web/hand_model.js");
+  const points = Array.from({ length: 21 }, (_, i) => ({ x: 0.5 + i * 0.001, y: 0.5 }));
+  const face = []; face[1] = { x: 0.5, y: 0.3 }; face[33] = { x: 0.45, y: 0.28 }; face[263] = { x: 0.55, y: 0.28 };
+  const frame = { hands: [{ side: "Left", points }], face };
+  const same = asModelFrame(frame, false, TRAIN_ASPECT);
+  assert.ok(Math.abs(same.hands[0].points[20][0] - 0.52) < 1e-9);
+  const wide = asModelFrame(frame, false, 16 / 9);
+  const k = (16 / 9) / TRAIN_ASPECT;
+  assert.ok(Math.abs(wide.hands[0].points[20][0] - 0.52 * k) < 1e-9);
+  assert.equal(wide.hands[0].points[20][1], 0.5);
+  assert.ok(Math.abs(wide.face[263][0] - 0.55 * k) < 1e-9);
+});

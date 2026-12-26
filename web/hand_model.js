@@ -74,14 +74,27 @@ export function clipFeatures(frames) {
   return out;
 }
 
+// The model learned from tall phone videos (9 wide by 16 high; measured on the
+// data as 0.58). MediaPipe gives x and y as shares of the picture's width and
+// height, so the same hand looks about three times narrower in those numbers
+// on a wide webcam picture. Live frames are stretched back to the shape the
+// model knows before it sees them.
+export const TRAIN_ASPECT = 9 / 16;
+
 // Live and recorded frames from landmarks.js carry MediaPipe's own hand labels.
-export const asModelFrame = (frame, swapHands = false) => ({
-  face: frame.face,
-  hands: frame.hands.map((h) => {
-    const side = ownSide(h.side);
-    return { side: swapHands ? (side === "left" ? "right" : "left") : side, points: h.points };
-  }),
-});
+// `aspect` is the camera picture's width / height.
+export const asModelFrame = (frame, swapHands = false, aspect = TRAIN_ASPECT) => {
+  const k = aspect / TRAIN_ASPECT;
+  const fit = (p) => (p ? [(p.x ?? p[0]) * k, p.y ?? p[1]] : p);
+  const face = frame.face ? { [NOSE]: fit(frame.face[NOSE]), [EYE_A]: fit(frame.face[EYE_A]), [EYE_B]: fit(frame.face[EYE_B]) } : frame.face;
+  return {
+    face,
+    hands: frame.hands.map((h) => {
+      const side = ownSide(h.side);
+      return { side: swapHands ? (side === "left" ? "right" : "left") : side, points: h.points.map(fit) };
+    }),
+  };
+};
 
 function float16s(base64) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
