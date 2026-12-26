@@ -24,17 +24,19 @@ export function coverage(stretches, start, end) {
 //   and, for the emotion model, shape).
 // task: { signs: [ids the hand model should find, in order], marker }.
 // handModel and faceModels may be null; the round then checks what it can.
-export function analyseRound({ frames, baseline, task, handModel = null, faceModels = null, swapHands = false, rules = RULES }) {
+export function analyseRound({ frames, baseline, task, handModel = null, faceModels = null, swapHands = false, aspect, rules = RULES }) {
   const out = { task, duration: frames.length ? frames.at(-1).t - frames[0].t : 0 };
 
   // Hands: find each expected sign in the recording.
   let span = null;
   if (handModel && task.signs.length) {
-    const windows = scoreWindows(frames.map((f) => ({ ...asModelFrame(f, swapHands), t: f.t })), scoreWith(handModel));
+    const windows = scoreWindows(frames.map((f) => ({ ...asModelFrame(f, swapHands, aspect), t: f.t })), scoreWith(handModel));
     out.signs = alignSigns(windows, task.signs, handModel.signs);
     out.seen = seenSigns(windows, handModel.signs);
-    const placed = out.signs.filter((s) => s.start !== undefined);
-    if (placed.length) span = [Math.min(...placed.map((s) => s.start)), Math.max(...placed.map((s) => s.end))];
+    // "While signing" is the time the hands were up. It does not depend on
+    // whether the signs themselves were recognised.
+    const up = frames.filter((f) => f.hands.length > 0);
+    if (up.length >= ALIGN.minimumFrames) span = [up[0].t, up.at(-1).t];
     out.handsSeen = frames.some((f) => f.hands.length > 0);
   }
 
@@ -60,6 +62,11 @@ export function analyseRound({ frames, baseline, task, handModel = null, faceMod
     if (feeling) out.emotion = { label: feeling.label, score: Math.max(...feeling.scores) };
   }
 
+  // The face only counts as right when it was also held while the hands were up.
+  const heldShare = out.timing && { yes_no: out.timing.raised, wh: out.timing.furrowed, negation: out.timing.shaking }[task.marker];
+  out.held = out.judgedOverSigning && heldShare !== undefined ? { share: heldShare, ok: heldShare >= rules.held } : null;
+  if (out.held && !out.held.ok) out.faceCorrect = false;
+
   out.signsCorrect = out.signs ? out.signs.every((s) => s.made) : null;
   out.correct = out.faceCorrect && out.signsCorrect !== false;
   return out;
@@ -79,20 +86,23 @@ export function feedback(result, gloss) {
   }
 
   const got = result.face.marker;
+  const markerRight = got === task.marker;
   if (!got) lines.face.push({ ok: false, text: result.face.reason });
-  else if (result.faceCorrect) lines.face.push({ ok: true, text: `${MARKER_NAMES[got]}: ${result.face.reason}` });
+  else if (markerRight) lines.face.push({ ok: true, text: `${MARKER_NAMES[got]}: ${result.face.reason}` });
   else lines.face.push({ ok: false, text: `The coach saw ${FACE_DOES[got]}, but this needs ${FACE_DOES[task.marker]}. ${result.face.reason}` });
 
-  const t = result.timing;
-  if (t && got && result.judgedOverSigning) {
-    const held = { yes_no: ["Brows were raised", t.raised], wh: ["Brows were furrowed", t.furrowed], negation: ["Your head was shaking", t.shaking] }[task.marker];
-    if (held) lines.face.push({ ok: held[1] >= RULES.held, text: `${held[0]} for ${percent(held[1])} of the time your hands were signing.` });
+  if (got && result.held) {
+    const what = { yes_no: "Brows were raised", wh: "Brows were furrowed", negation: "Your head was shaking" }[task.marker];
+    lines.face.push({
+      ok: result.held.ok,
+      text: `${what} for ${percent(result.held.share)} of the time your hands were up.${result.held.ok ? "" : " Keep it going from the first sign to the last."}`,
+    });
   }
 
   if (result.seen?.length) lines.mirror.push(`Signs the coach saw: ${result.seen.map((s) => gloss(s.sign)).join(", ")}.`);
   else if (result.signs) lines.mirror.push(result.handsSeen ? "The coach could not make out a sign it knows." : "No hand was seen in the recording.");
   if (got) lines.mirror.push(`Your face showed ${FACE_DOES[got]}, which marks a ${MARKER_NAMES[got].toLowerCase()}.`);
-  if (got && !result.faceCorrect)
+  if (got && !markerRight)
     lines.mirror.push(`So it reads as a ${MARKER_NAMES[got].toLowerCase()}, not a ${MARKER_NAMES[task.marker].toLowerCase()}.`);
   if (result.emotion) lines.mirror.push(`Feeling the face model read: ${result.emotion.label} (${percent(result.emotion.score)}). This is a rough extra and is not scored.`);
   return lines;

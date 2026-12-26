@@ -193,7 +193,7 @@
 
       function finish() {
         const task = currentTask();
-        const result = analyseRound({ frames, baseline, task, handModel, faceModels, swapHands: $("swap").checked });
+        const result = analyseRound({ frames, baseline, task, handModel, faceModels, swapHands: $("swap").checked, aspect: video.videoWidth / video.videoHeight || undefined });
         last = window.__round = result;
         show(result);
         ready();

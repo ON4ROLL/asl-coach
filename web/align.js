@@ -6,7 +6,7 @@
 import { clipFeatures, classifySign } from "./hand_model.js";
 
 export const ALIGN = {
-  lengths: [700, 1200], // window lengths in milliseconds
+  lengths: [700, 1200, 1800], // window lengths in milliseconds; the whole stretch with a hand is always tried too
   hop: 200, // step between window starts
   minimumFrames: 4, // hand frames a window needs before it is scored
   overlap: 150, // neighbouring signs may share this much time
@@ -29,6 +29,12 @@ export function scoreWindows(frames, score, options = ALIGN) {
       const features = clipFeatures(inside);
       if (features) windows.push({ start, end, scores: score(features).scores });
     }
+  // The model was trained on whole clips of one sign, so also score everything from the
+  // first to the last frame with a hand. For a single sign this is usually the best fit.
+  if (withHand.length >= options.minimumFrames && !windows.some((w) => w.start === first && w.end === last)) {
+    const features = clipFeatures(frames.filter((f) => f.t >= first && f.t <= last));
+    if (features) windows.push({ start: first, end: last, scores: score(features).scores });
+  }
   return windows;
 }
 

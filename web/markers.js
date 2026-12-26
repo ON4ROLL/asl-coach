@@ -220,11 +220,18 @@ export function faceTrack(frames, baseline, rules = RULES) {
       const last = i === states.length - 1;
       if (start !== null && (!s[key] || last)) {
         const end = s[key] ? s.t : states[i - 1].t;
-        if (end - start >= 150) out.push([start, end]); // ignore flickers
+        out.push([start, end]);
         start = null;
       }
     });
-    return out;
+    // A brow hovering at the bar switches on and off. Stretches less than a
+    // third of a second apart are one stretch; what is left under 150 ms is a flicker.
+    const joined = [];
+    for (const run of out) {
+      if (joined.length && run[0] - joined.at(-1)[1] <= 350) joined.at(-1)[1] = run[1];
+      else joined.push([...run]);
+    }
+    return joined.filter(([a, b]) => b - a >= 150);
   };
   // Swings less than 1.2 seconds apart belong to the same head shake.
   const swings = swingIndexes(states.map((s) => s.yaw), rules.swing).map((i) => states[i].t);
