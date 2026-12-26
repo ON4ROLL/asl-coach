@@ -45,7 +45,7 @@
             <div class="row"><span id="prompt">Loading…</span></div>
             <button id="neutral" hidden>Set my neutral face (2 seconds)</button>
             <button id="start" disabled>Start</button>
-            <label class="check"><input type="checkbox" id="swap" /> Signs read wrong? Swap left and right hand</label>
+            <label class="check"><input type="checkbox" id="swap" /> Signs read wrong? Try the other hand side</label>
             <p class="sub" id="modelNote"></p>
           </div>
           <div class="panel" id="results" hidden>
@@ -170,8 +170,8 @@
       for (const id of ["task", "drillSign", "drillMarker"]) $(id).onchange = showCard;
       showCard();
 
-      $("swap").checked = localStorage.getItem("asl-coach-swap-hands") === "1";
-      $("swap").onchange = () => localStorage.setItem("asl-coach-swap-hands", $("swap").checked ? "1" : "0");
+      $("swap").checked = localStorage.getItem("asl-coach-other-side") === "1";
+      $("swap").onchange = () => localStorage.setItem("asl-coach-other-side", $("swap").checked ? "1" : "0");
 
       const saved = localStorage.getItem("asl-coach-calibration");
       let baseline = saved ? JSON.parse(saved) : null;

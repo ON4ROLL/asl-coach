@@ -30,7 +30,19 @@ export function analyseRound({ frames, baseline, task, handModel = null, faceMod
   // Hands: find each expected sign in the recording.
   let span = null;
   if (handModel && task.signs.length) {
-    const windows = scoreWindows(frames.map((f) => ({ ...asModelFrame(f, swapHands, aspect), t: f.t })), scoreWith(handModel));
+    // The camera cannot be trusted to say which hand is the left one, and a
+    // mixed-up side turns most signs into other signs. So the recording is
+    // scored both ways and the reading the model is surer about is kept.
+    // `swapHands` picks the other one, in case that guess is wrong.
+    const read = (swap) => scoreWindows(frames.map((f) => ({ ...asModelFrame(f, swap, aspect), t: f.t })), scoreWith(handModel));
+    const sureness = (windows) => {
+      const tops = windows.map((w) => Math.max(...w.scores)).sort((a, b) => b - a).slice(0, 3);
+      return tops.length ? tops.reduce((a, b) => a + b, 0) / tops.length : 0;
+    };
+    const both = [read(false), read(true)];
+    const guess = sureness(both[1]) > sureness(both[0]) ? 1 : 0;
+    out.sidesSwapped = Boolean(swapHands ? 1 - guess : guess);
+    const windows = both[out.sidesSwapped ? 1 : 0];
     out.signs = alignSigns(windows, task.signs, handModel.signs);
     out.seen = seenSigns(windows, handModel.signs);
     // "While signing" is the time the hands were up. It does not depend on
