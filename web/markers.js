@@ -28,6 +28,7 @@ export const RULES = {
   personalShare: 0.5, // share of a learner's own brow range that counts, once measured
   minimum: 0.03, // never go below this, or camera noise would count as movement
   lift: 0.035, // rise of the three brow dots, as a share of the distance between the eyes
+  headTilt: 8, // degrees the head may tilt from its resting position before the point-based furrow signs are ignored
   innerDrop: 0.02, // how far the inner dot must sink compared with the outer dot for a furrow
 };
 
@@ -102,6 +103,7 @@ export function signals(frame) {
     up: Math.max(b.browInnerUp, ((b.browOuterUpLeft ?? 0) + (b.browOuterUpRight ?? 0)) / 2),
     down: ((b.browDownLeft ?? 0) + (b.browDownRight ?? 0)) / 2,
     yaw: frame.head?.yaw ?? NaN,
+    pitch: frame.head?.pitch ?? NaN,
   };
 }
 
@@ -115,6 +117,7 @@ export function calibrate(frames) {
     gap: median(s.map((x) => x.gap)), // 0 if the brow points were not available
     lift: median(s.map((x) => x.lift)), // 0 if the brow dots were not available
     tilt: median(s.map((x) => x.tilt)),
+    pitch: median(s.map((x) => x.pitch).filter(Number.isFinite)), // head tilt while relaxed
     frames: s.length,
   };
 }
@@ -187,11 +190,15 @@ export const countSwings = (yaw, threshold = RULES.swing) => swingIndexes(yaw, t
 export function browTests(baseline, rules = RULES) {
   const bar = bars(baseline, rules);
   const hasDots = baseline.lift > 0;
+  // Tilting the head forward or back, as signers do with a question, changes how
+  // the brow points sit in the flat picture and can look like a furrow. The
+  // point-based furrow signs only count while the head is near its resting tilt.
+  const level = (x) => !Number.isFinite(baseline.pitch) || !Number.isFinite(x.pitch) || Math.abs(x.pitch - baseline.pitch) <= rules.headTilt;
   const squeezed = (x) => baseline.gap > 0 && Number.isFinite(x.gap) && 1 - x.gap / baseline.gap >= bar.squeeze;
   const lifted = (x) => hasDots && x.lift - baseline.lift >= rules.lift;
   const innerSank = (x) => hasDots && baseline.tilt - x.tilt >= rules.innerDrop && !(x.lift - baseline.lift >= rules.lift / 2);
   const raised = (x) => x.up - baseline.up >= bar.up || lifted(x);
-  const furrowed = (x) => x.down - baseline.down >= bar.down || squeezed(x) || innerSank(x);
+  const furrowed = (x) => x.down - baseline.down >= bar.down || (level(x) && (squeezed(x) || innerSank(x)));
   return { raised, furrowed, squeezed, lifted, innerSank };
 }
 

@@ -173,3 +173,14 @@ test("the whole stretch with a hand is scored as one window too", async () => {
   const windows = scoreWindows(frames, () => ({ scores: [1] }));
   assert.ok(windows.some((w) => w.start === 500 && w.end === 2000));
 });
+
+test("a round keeps whichever hand side the model is surer about", () => {
+  const model = prepare(JSON.parse(readFileSync(new URL("./fixtures/hand_model_tiny.json", import.meta.url))));
+  const points = Array.from({ length: 21 }, (_, i) => ({ x: 0.5 + i * 0.004, y: 0.5 + i * 0.002 }));
+  const face = []; face[1] = { x: 0.5, y: 0.3 }; face[33] = { x: 0.45, y: 0.28 }; face[263] = { x: 0.55, y: 0.28 };
+  const frames = Array.from({ length: 20 }, (_, i) => ({ t: i * 100, hands: [{ side: "Left", points }], face, blend: {} }));
+  const a = analyseRound({ frames, baseline, task: { signs: ["hungry"], marker: "yes_no" }, handModel: model });
+  const b = analyseRound({ frames, baseline, task: { signs: ["hungry"], marker: "yes_no" }, handModel: model, swapHands: true });
+  assert.equal(typeof a.sidesSwapped, "boolean");
+  assert.equal(b.sidesSwapped, !a.sidesSwapped);
+});
