@@ -1,16 +1,53 @@
 # ASL coach for hands and face
 
 A practice coach for beginner ASL learners that checks both the hands and the
-face. In ASL the face carries grammar: raised brows mark a yes/no question,
-furrowed brows mark a wh-question, and a head shake marks negation. Most
-practice tools only look at the hands. This one looks at both.
-
-Built for ForgeHacks, 21 to 27 December 2026. Work in progress.
+face. Built for ForgeHacks, 21 to 27 December 2026.
 
 **Try it in your browser, nothing to install:** https://on4roll.github.io/asl-coach/practice.html
 (needs a webcam; everything runs on your device).
 
-## What is here so far
+## At a glance
+
+**The problem.** In ASL the face carries grammar: raised brows mark a yes/no
+question, furrowed brows mark a wh-question, and a head shake marks negation.
+A learner can make every sign correctly and still say the wrong thing. Of six
+sign-learning tools whose public pages were read on 27 December 2026, one says
+it checks hands only for now and the others do not mention the face.
+
+**What it does.** Pick a sentence such as HUNGRY YOU? ("Are you hungry?"), see
+how to sign it, and sign it to your webcam. The coach says which signs it found,
+whether your face matched the sentence type, and what you actually said. Signed
+with raised brows it reads as a question. Signed with a flat face, the same
+hands read as a statement. Only landmark points are used and no video leaves
+the device.
+
+**The models.** MediaPipe (pre-trained by Google) finds the hand and face
+points. Three small models were trained for this project:
+
+| Model | Trained on | Result on people held out of training | In the app |
+| --- | --- | --- | --- |
+| Hand signs (25 signs) | Google Isolated Sign Language Recognition, 6,263 clips from 14 signers | About 85% on 1,827 clips from 4 signers (86.5% shipped; repeat runs 84.3% to 86.5%; chance 4%) | Scores your signs |
+| Eyebrows (raised, furrowed, neutral) | RAVDESS Facial Landmark Tracking, 2,452 clips from 24 actors | 72.6% of frames on held-out actors (chance 33%) | Shown as an extra, not scored |
+| Emotion (7 emotions) | The same RAVDESS data | 70.3% of clips on held-out actors (chance 14%) | Extra for HAPPY and SICK, not scored |
+
+The face is scored by hand-written rules that compare your eyebrows and head
+with your own neutral face. On 40 test clips from one person the rules read
+40 of 40 and the trained eyebrow model read 29 of 40, so the rules do the
+scoring. YOU is not in the sign data, so in HUNGRY YOU? it is checked by a
+pointing rule, and it is not counted in the 25 signs or the 85%.
+
+**Limits.**
+
+- 25 signs and 17 practice sentences, quoted from Lifeprint with source links.
+- The sentences have not yet been reviewed by a Deaf signer or ASL teacher.
+- The 85% is for single-sign clips from the dataset, not live signing in sentences.
+- The face check was tested on one person making deliberate faces, not while
+  signing. It is not an accuracy figure for other people.
+- The eyebrow and emotion scores are on actors speaking and singing, not signers.
+
+The rest of this README is the technical detail.
+
+## What is in the repo
 
 | Part | Where | What it does |
 | --- | --- | --- |
