@@ -225,3 +225,13 @@ The rules stay the default. `web/evaluate.html` scores the rules and the brow mo
 - Practice sentences come only from Deaf-led or qualified teaching material, each with a source link.
 - Finding signs inside a whole sentence has only been tested on made-up recordings so far, not on real continuous signing. The hand model learned from single-sign clips, so signs that run together may be missed.
 - The sentence list has not yet been reviewed by a Deaf signer or ASL teacher, and the page says so next to each sentence.
+
+## YOU is a rule, not a model sign
+
+In the sentence HUNGRY YOU? the coach also checks YOU. The training data has
+no clips of YOU, so it is not one of the model's 25 signs and is not in the
+accuracy figure. It is checked by a rule on the hand points (`web/point.js`):
+the index finger straight and aimed at the camera, the other fingers curled,
+held for at least a fifth of a second. Sources for the sign: Lifeprint's
+indexing page and Handspeak's YOU entry. The rule has been tried on made-up
+hand points and on one live signer, not measured on a set of people.

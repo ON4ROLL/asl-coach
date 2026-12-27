@@ -4,6 +4,7 @@ import { classify, faceTrack, MARKER_NAMES, RULES } from "./markers.js";
 import { asModelFrame } from "./hand_model.js";
 import { scoreWindows, alignSigns, seenSigns, scoreWith, ALIGN } from "./align.js";
 import { emotion } from "./face_models.js";
+import { pointStretches } from "./point.js";
 
 const FACE_DOES = {
   neutral: "relaxed brows and a still head",
@@ -29,12 +30,19 @@ export function analyseRound({ frames, baseline, task, handModel = null, faceMod
 
   // Hands: find each expected sign in the recording.
   let span = null;
+  // Signs checked by rule (YOU, a point at the camera) are set apart from the model's signs.
+  const ruleSigns = new Set(task.ruleSigns ?? []);
+  const modelSigns = task.signs.filter((id) => !ruleSigns.has(id));
+  const points = ruleSigns.size ? pointStretches(frames, aspect ?? 4 / 3) : [];
+  const pointing = (t) => points.some(([a, b]) => t >= a && t <= b);
   if (handModel && task.signs.length) {
     // The camera cannot be trusted to say which hand is the left one, and a
     // mixed-up side turns most signs into other signs. So the recording is
     // scored both ways and the reading the model is surer about is kept.
     // `swapHands` picks the other one, in case that guess is wrong.
-    const read = (swap) => scoreWindows(frames.map((f) => ({ ...asModelFrame(f, swap, aspect), t: f.t })), scoreWith(handModel));
+    // Frames where the learner is pointing are kept away from the model: it never learned a point.
+    const forModel = frames.map((f) => (pointing(f.t) ? { ...f, hands: [] } : f));
+    const read = (swap) => scoreWindows(forModel.map((f) => ({ ...asModelFrame(f, swap, aspect), t: f.t })), scoreWith(handModel));
     const sureness = (windows) => {
       const tops = windows.map((w) => Math.max(...w.scores)).sort((a, b) => b - a).slice(0, 3);
       return tops.length ? tops.reduce((a, b) => a + b, 0) / tops.length : 0;
@@ -43,7 +51,17 @@ export function analyseRound({ frames, baseline, task, handModel = null, faceMod
     const guess = sureness(both[1]) > sureness(both[0]) ? 1 : 0;
     out.sidesSwapped = Boolean(swapHands ? 1 - guess : guess);
     const windows = both[out.sidesSwapped ? 1 : 0];
-    out.signs = alignSigns(windows, task.signs, handModel.signs);
+    const found = alignSigns(windows, modelSigns, handModel.signs);
+    // Put the rule signs back in sentence order. A point counts when it comes
+    // on the right side of the model signs next to it.
+    let next = 0;
+    out.signs = task.signs.map((id, i) => {
+      if (!ruleSigns.has(id)) return found[next++];
+      const before = found.slice(0, next).filter((s) => s.start !== undefined).at(-1);
+      const after = found.slice(next).find((s) => s.start !== undefined);
+      const stretch = points.find(([a, b]) => (!before || b > before.start) && (!after || a < after.end));
+      return stretch ? { sign: id, rule: true, start: stretch[0], end: stretch[1], made: true } : { sign: id, rule: true, made: false };
+    });
     out.seen = seenSigns(windows, handModel.signs);
     // "While signing" is the time the hands were up. It does not depend on
     // whether the signs themselves were recognised.
@@ -91,7 +109,10 @@ export function feedback(result, gloss) {
   const { task } = result;
   const lines = { signs: [], face: [], mirror: [] };
   for (const s of result.signs ?? []) {
-    if (s.made) lines.signs.push({ ok: true, text: `${gloss(s.sign)}: seen (${percent(s.score)} sure)` });
+    if (s.rule) lines.signs.push(s.made
+      ? { ok: true, text: `${gloss(s.sign)}: seen, you pointed at the camera` }
+      : { ok: false, text: `${gloss(s.sign)}: not seen. Point your index finger at the camera, other fingers closed.` });
+    else if (s.made) lines.signs.push({ ok: true, text: `${gloss(s.sign)}: seen (${percent(s.score)} sure)` });
     else if (s.start === undefined) lines.signs.push({ ok: false, text: `${gloss(s.sign)}: not found in the recording` });
     else if (s.looksLike !== s.sign) lines.signs.push({ ok: false, text: `${gloss(s.sign)}: not clear, it looked more like ${gloss(s.looksLike)}` });
     else lines.signs.push({ ok: false, text: `${gloss(s.sign)}: not clear enough (${percent(s.score)} sure)` });

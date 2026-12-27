@@ -108,8 +108,9 @@ test("a round with the hand model runs end to end and reports a missing hand", (
   assert.ok(some.timing.raised > 0.9);
 });
 
-test("every sentence has a source, a marker and only known sign ids", () => {
-  const ids = new Set(SIGNS.map((s) => s.id));
+test("every sentence has a source, a marker and only known sign ids", async () => {
+  const { RULE_SIGNS } = await import("../web/signs.js");
+  const ids = new Set([...SIGNS, ...RULE_SIGNS].map((s) => s.id));
   for (const s of SENTENCES) {
     assert.match(s.source, /^https:\/\/www\.lifeprint\.com\//);
     assert.ok(["yes_no", "wh"].includes(s.marker));
@@ -183,4 +184,30 @@ test("a round keeps whichever hand side the model is surer about", () => {
   const b = analyseRound({ frames, baseline, task: { signs: ["hungry"], marker: "yes_no" }, handModel: model, swapHands: true });
   assert.equal(typeof a.sidesSwapped, "boolean");
   assert.equal(b.sidesSwapped, !a.sidesSwapped);
+});
+
+test("YOU is found by the pointing rule, kept away from the model, and placed after HUNGRY", () => {
+  const model = prepare(JSON.parse(readFileSync(new URL("./fixtures/hand_model_tiny.json", import.meta.url))));
+  const flat = Array.from({ length: 21 }, (_, k) => ({ x: 0.4 + 0.01 * k, y: 0.5 + 0.005 * ((k * 7) % 5), z: 0 }));
+  // A point at the camera: index finger straight along -z, other fingers folded.
+  const point = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.6, z: 0 }));
+  for (const [m, x] of [[5, 0.47], [9, 0.49], [13, 0.51], [17, 0.53]]) {
+    point[m] = { x, y: 0.5, z: 0 };
+    (m === 5 ? [1, 2, 3] : [1, 1.2, 0.4]).forEach((k, i) => { point[m + 1 + i] = { x, y: 0.5, z: -0.03 * k }; });
+  }
+  const frames = face(4, () => ({ up: 0.6 }));
+  for (const f of frames) f.hands = f.t > 300 && f.t < 2000 ? [{ side: "Left", points: flat }] : f.t >= 2000 && f.t < 3000 ? [{ side: "Left", points: point }] : [];
+  const task = { signs: ["hungry", "you"], ruleSigns: ["you"], marker: "yes_no" };
+  const r = analyseRound({ frames, baseline, task, handModel: model, aspect: 1 });
+  assert.equal(r.signs.length, 2);
+  assert.equal(r.signs[1].sign, "you");
+  assert.equal(r.signs[1].made, true);
+  assert.ok(r.signs[0].end === undefined || r.signs[0].end < 2000, "HUNGRY is not scored on the pointing frames");
+  const lines = feedback(r, (id) => id.toUpperCase());
+  assert.match(lines.signs[1].text, /YOU: seen/);
+  // Without the point, YOU is reported as missing and the hands are not right.
+  for (const f of frames) if (f.t >= 2000) f.hands = [];
+  const none = analyseRound({ frames, baseline, task, handModel: model, aspect: 1 });
+  assert.equal(none.signs[1].made, false);
+  assert.equal(none.signsCorrect, false);
 });

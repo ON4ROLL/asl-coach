@@ -12,17 +12,19 @@ const KNOWN = {
   HUNGRY: "hungry", SICK: "sick", HAPPY: "happy", HAVE: "have", LIKE: "like", GO: "go", HOME: "home",
   WATER: "water", FIND: "find", BOOK: "book", WHERE: "where", WHO: "who", WHY: "why", DOG: "dog",
 };
-const sentence = (gloss, english, marker, source) => ({
+// `extra` tags more words for one sentence only. YOU is checked by a pointing
+// rule (point.js); it is switched on only where it has been tried on a live camera.
+const sentence = (gloss, english, marker, source, extra = {}) => ({
   gloss,
   english, // null where the source gives no English
   marker,
   source,
   reviewed: false,
-  words: gloss.replace(/[?,]/g, "").split(/\s+/).map((word) => ({ word, sign: KNOWN[word] ?? null })),
+  words: gloss.replace(/[?,]/g, "").split(/\s+/).map((word) => ({ word, sign: extra[word] ?? KNOWN[word] ?? null })),
 });
 
 export const SENTENCES = [
-  sentence("HUNGRY YOU?", "Are you hungry?", "yes_no", page("h", "hungry")),
+  sentence("HUNGRY YOU?", "Are you hungry?", "yes_no", page("h", "hungry"), { YOU: "you" }),
   sentence("FEEL SICK YOU?", "Do you feel sick?", "yes_no", page("s", "sick")),
   sentence("YOU FEEL HAPPY?", "Do you feel happy?", "yes_no", page("h", "happy")),
   sentence("YOU HAVE SISTER?", "Do you have a sister?", "yes_no", page("h", "have")),

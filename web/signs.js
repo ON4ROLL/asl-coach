@@ -62,3 +62,10 @@ export const NO_CLOSE_UP = new Set([
 
 export const SHAPE_NAMES = { B: "flat hand", C: "C hand", F: "F hand", L: "L hand", S: "S hand (fist)", V: "V hand", W: "W hand", Y: "Y hand" };
 export const shapePicture = (sign) => (sign.shape ? { src: `handshapes/${sign.shape}.svg`, name: SHAPE_NAMES[sign.shape] } : null);
+
+// Signs checked by a rule on the hand points instead of by the model (see point.js).
+// They are not among the model's 25 signs and not in its accuracy figure.
+export const RULE_SIGNS = [
+  { id: "you", gloss: "YOU", group: "People", rule: true, url: "https://www.lifeprint.com/asl101/pages-layout/indexing.htm",
+    also: "https://www.handspeak.com/word/2448/", cue: { hand: "index finger", where: null, move: "point at the person you are talking to (here, the camera)" } },
+];

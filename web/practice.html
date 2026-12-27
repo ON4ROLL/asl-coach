@@ -70,14 +70,14 @@
       import { calibrate, MARKER_NAMES } from "./markers.js";
       import { loadModels, frameMeasure, neutralMeasure } from "./face_models.js";
       import { loadHandModel } from "./hand_model.js";
-      import { SIGNS, MARKERS_URL, NO_CLOSE_UP, shapePicture } from "./signs.js";
+      import { SIGNS, RULE_SIGNS, MARKERS_URL, NO_CLOSE_UP, shapePicture } from "./signs.js";
       import { SENTENCES } from "./sentences.js";
       import { analyseRound, feedback, FACE_DOES } from "./practice.js";
       import { play, handCloseUp } from "./replay.js";
 
       const $ = (id) => document.getElementById(id);
       const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-      const sign = (id) => SIGNS.find((s) => s.id === id);
+      const sign = (id) => SIGNS.find((s) => s.id === id) ?? RULE_SIGNS.find((s) => s.id === id);
       const gloss = (id) => sign(id)?.gloss ?? id.toUpperCase();
       const COUNTDOWN_MS = 3000;
       const NEUTRAL_MS = 2000;
@@ -103,7 +103,8 @@
         if ($("task").value === "drill")
           return { drill: true, signs: [$("drillSign").value], marker: $("drillMarker").value, words: [{ word: gloss($("drillSign").value), sign: $("drillSign").value }] };
         const s = SENTENCES[Number($("task").value)];
-        return { ...s, signs: s.words.filter((w) => w.sign).map((w) => w.sign) };
+        const signs = s.words.filter((w) => w.sign).map((w) => w.sign);
+        return { ...s, signs, ruleSigns: signs.filter((id) => RULE_SIGNS.some((r) => r.id === id)) };
       }
 
       // Replays are optional: without the file each sign still links to its lesson.
