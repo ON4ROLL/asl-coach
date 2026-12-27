@@ -87,3 +87,13 @@ figure.shape img { display: block; width: 104px; height: 104px; object-fit: cont
 figure.shape figcaption { font-size: 0.72rem; color: #9aa4ae; margin-top: 2px; }
 .card figure.shape { margin: 6px 0; text-align: left; }
 @media (max-height: 640px) and (min-width: 901px) { .practice-grid figure.shape img { width: 92px; height: 92px; } }
+.scorecard { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.scorecard .tile { border-radius: 10px; padding: 5px 10px; background: #232a33; border-left: 5px solid #5b6672; min-width: 0; }
+.scorecard .tile span { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #9aa4ae; }
+.scorecard .tile b { display: block; font-size: 0.95rem; line-height: 1.2; }
+.scorecard .tile.ok { border-left-color: #3ddc97; background: #173327; }
+.scorecard .tile.ok b { color: #3ddc97; }
+.scorecard .tile.miss { border-left-color: #ff6b6b; background: #3a1f24; }
+.scorecard .tile.miss b { color: #ff8c8c; }
+.practice-grid #mirror { font-size: 0.78rem; line-height: 1.3; color: #c3ccd6; }
+.practice-grid #results h3 { margin: 5px 0 1px; }

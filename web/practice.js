@@ -103,7 +103,7 @@ export function feedback(result, gloss) {
   else if (markerRight) lines.face.push({ ok: true, text: `${MARKER_NAMES[got]}: ${result.face.reason}` });
   else lines.face.push({ ok: false, text: `The coach saw ${FACE_DOES[got]}, but this needs ${FACE_DOES[task.marker]}. ${result.face.reason}` });
 
-  if (got && result.held) {
+  if (markerRight && result.held) {
     const what = { yes_no: "Brows were raised", wh: "Brows were furrowed", negation: "Your head was shaking" }[task.marker];
     lines.face.push({
       ok: result.held.ok,

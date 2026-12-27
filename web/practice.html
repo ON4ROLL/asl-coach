@@ -50,7 +50,11 @@
           </div>
           <div class="panel" id="results" hidden>
             <h2>Result</h2>
-            <div class="verdict" id="verdict"></div>
+            <div class="scorecard">
+              <div class="tile" id="handsTile"><span>Hands</span><b></b></div>
+              <div class="tile" id="faceTile"><span>Face</span><b></b></div>
+            </div>
+            <div class="verdict" id="verdict" hidden></div>
             <h3>Hands</h3>
             <ul class="checks" id="signLines"></ul>
             <h3>Face</h3>
@@ -212,6 +216,14 @@
           ? result.signsCorrect === null ? "Face correct. Hands were not checked." : "Hands and face both correct."
           : result.faceCorrect ? "Face correct, hands need another go." : result.signsCorrect ? "Hands correct, face needs another go." : "Not yet. See below and try again.";
         v.className = `verdict ${result.correct ? "ok" : "miss"}`;
+        // Two tiles that say at a glance which half was right.
+        const tile = (id, ok, text) => { $(id).className = `tile ${ok === null ? "" : ok ? "ok" : "miss"}`; $(id).lastElementChild.textContent = text; };
+        const missed = (result.signs ?? []).find((x) => !x.made);
+        tile("handsTile", result.signsCorrect, result.signsCorrect === null ? "Not checked"
+          : result.signsCorrect ? `✓ ${result.signs.map((x) => gloss(x.sign)).join(" ")}` : `✗ ${gloss(missed.sign)} not clear`);
+        const got = result.face.marker, name = (m) => (m === "neutral" ? "statement" : MARKER_NAMES[m].toLowerCase());
+        tile("faceTile", result.faceCorrect, result.faceCorrect ? `✓ ${MARKER_NAMES[got]}`
+          : !got ? "✗ Not seen" : got !== result.task.marker ? `✗ Reads as a ${name(got)}, not a ${name(result.task.marker)}` : "✗ Not held while signing");
         drawTimeline(result);
         $("results").hidden = false;
       }
