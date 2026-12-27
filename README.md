@@ -233,5 +233,5 @@ no clips of YOU, so it is not one of the model's 25 signs and is not in the
 accuracy figure. It is checked by a rule on the hand points (`web/point.js`):
 the index finger straight and aimed at the camera, the other fingers curled,
 held for at least a fifth of a second. Sources for the sign: Lifeprint's
-indexing page and Handspeak's YOU entry. The rule has been tried on made-up
-hand points and on one live signer, not measured on a set of people.
+indexing page and Handspeak's YOU entry. The rule has been tested on made-up
+hand points only; it has not been measured on a set of people.
