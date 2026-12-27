@@ -236,3 +236,17 @@ held for at least a fifth of a second. Sources for the sign: Lifeprint's
 indexing page and Handspeak's YOU entry. The rule has been tested on made-up
 hand points and tried live by one signer; it has not been measured on a set
 of people.
+
+## Face check on 40 clips from one person
+
+The face rules were scored once on 40 clips recorded by one person with the
+recording tool: 10 each of a neutral face, raised brows, furrowed brows and a
+head shake. The rules read 40 of 40. The trained brow model (RAVDESS) read 29
+of 40 on the same clips, which is why the coach scores with the rules and shows
+the model only as an extra.
+
+Limits: one person, deliberate faces held for the camera, not made while
+signing, and the rules were set to that person's own neutral face. This shows
+the rules work for one face in easy conditions. It is not an accuracy figure
+for other people or for real signing. The clips stay on that person's device
+and are not in this repository.
