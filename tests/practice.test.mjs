@@ -205,6 +205,8 @@ test("YOU is found by the pointing rule, kept away from the model, and placed af
   assert.ok(r.signs[0].end === undefined || r.signs[0].end < 2000, "HUNGRY is not scored on the pointing frames");
   const lines = feedback(r, (id) => id.toUpperCase());
   assert.match(lines.signs[1].text, /YOU: seen/);
+  assert.ok(r.seen.some((x) => x.sign === "you"), "the point shows up as YOU in what the coach saw");
+  assert.ok(r.seen.every((x) => x.rule || x.end <= 2000 + 300), "no model sign is reported inside the point");
   // Without the point, YOU is reported as missing and the hands are not right.
   for (const f of frames) if (f.t >= 2000) f.hands = [];
   const none = analyseRound({ frames, baseline, task, handModel: model, aspect: 1 });

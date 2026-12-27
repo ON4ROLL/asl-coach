@@ -34,7 +34,9 @@ export function analyseRound({ frames, baseline, task, handModel = null, faceMod
   const ruleSigns = new Set(task.ruleSigns ?? []);
   const modelSigns = task.signs.filter((id) => !ruleSigns.has(id));
   const points = ruleSigns.size ? pointStretches(frames, aspect ?? 4 / 3) : [];
-  const pointing = (t) => points.some(([a, b]) => t >= a && t <= b);
+  // The hand moving into and out of a point is part of the point, so a little time either side counts too.
+  const AROUND = 300;
+  const pointing = (t) => points.some(([a, b]) => t >= a - AROUND && t <= b + AROUND);
   if (handModel && task.signs.length) {
     // The camera cannot be trusted to say which hand is the left one, and a
     // mixed-up side turns most signs into other signs. So the recording is
@@ -62,7 +64,13 @@ export function analyseRound({ frames, baseline, task, handModel = null, faceMod
       const stretch = points.find(([a, b]) => (!before || b > before.start) && (!after || a < after.end));
       return stretch ? { sign: id, rule: true, start: stretch[0], end: stretch[1], made: true } : { sign: id, rule: true, made: false };
     });
-    out.seen = seenSigns(windows, handModel.signs);
+    // What the coach saw: the model's signs, with each point shown as YOU. A model
+    // reading that sits mostly inside a point is the point itself and is left out.
+    const inPoint = (w) => points.some(([a, b]) => Math.min(w.end, b + AROUND) - Math.max(w.start, a - AROUND) > (w.end - w.start) / 2);
+    out.seen = [
+      ...seenSigns(windows, handModel.signs).filter((w) => !inPoint(w)),
+      ...out.signs.filter((x) => x.rule && x.made).map((x) => ({ sign: x.sign, start: x.start, end: x.end, rule: true })),
+    ].sort((a, b) => a.start - b.start);
     // "While signing" is the time the hands were up. It does not depend on
     // whether the signs themselves were recognised.
     const up = frames.filter((f) => f.hands.length > 0);
