@@ -234,4 +234,5 @@ accuracy figure. It is checked by a rule on the hand points (`web/point.js`):
 the index finger straight and aimed at the camera, the other fingers curled,
 held for at least a fifth of a second. Sources for the sign: Lifeprint's
 indexing page and Handspeak's YOU entry. The rule has been tested on made-up
-hand points only; it has not been measured on a set of people.
+hand points and tried live by one signer; it has not been measured on a set
+of people.

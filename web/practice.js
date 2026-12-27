@@ -12,6 +12,7 @@ const FACE_DOES = {
   wh: "furrowed brows",
   negation: "a head shake",
 };
+const FEELING_SIGNS = ["happy", "sick"];
 const PAD = 300; // the face may start a little before the hands and end a little after
 
 // Share of [start, end] covered by the given [from, to] stretches.
@@ -145,7 +146,9 @@ export function feedback(result, gloss) {
   if (got) lines.mirror.push(`Your face showed ${FACE_DOES[got]}, which marks a ${MARKER_NAMES[got].toLowerCase()}.`);
   if (got && !markerRight)
     lines.mirror.push(`So it reads as a ${MARKER_NAMES[got].toLowerCase()}, not a ${MARKER_NAMES[task.marker].toLowerCase()}.`);
-  if (result.emotion) lines.mirror.push(`Feeling the face model read: ${result.emotion.label} (${percent(result.emotion.score)}). This is a rough extra and is not scored.`);
+  // The feeling model is a rough extra. It is only shown where the task has a feeling sign,
+  // because raised brows on a question can look like fear or surprise to it.
+  if (result.emotion && task.signs.some((id) => FEELING_SIGNS.includes(id))) lines.mirror.push(`Feeling the face model read: ${result.emotion.label} (${percent(result.emotion.score)}). This is a rough extra and is not scored.`);
   return lines;
 }
 
